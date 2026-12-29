@@ -88,6 +88,12 @@ fn role_of(kind: UIA_CONTROLTYPE_ID) -> Option<&'static str> {
     Some(role)
 }
 
+/// [`role_of`] for what has the focus. A focused spreadsheet cell takes text
+/// though it is no text field, so it is not reported as a plain cell.
+fn focus_role(kind: UIA_CONTROLTYPE_ID) -> Option<&'static str> {
+    role_of(kind).filter(|role| *role != "AXCell")
+}
+
 /// Always `true`: Windows asks for no permission.
 pub fn prompt_for_accessibility() -> bool {
     true
@@ -144,7 +150,7 @@ pub fn focused_text(_frontmost_pid: Option<i32>) -> Option<FocusText> {
     }
     // SAFETY: plain queries on live elements and patterns.
     unsafe {
-        let role = role_of(element.CurrentControlType().ok()?);
+        let role = focus_role(element.CurrentControlType().ok()?);
         let value: Option<IUIAutomationValuePattern> = pattern(&element, UIA_ValuePatternId);
         let read_only = value.as_ref().and_then(|v| v.CurrentIsReadOnly().ok()).is_some_and(|yes| yes.as_bool());
         let value = value.and_then(|v| v.CurrentValue().ok()).map(|v| v.to_string());
@@ -335,6 +341,12 @@ mod tests {
         assert_eq!(contents(Some(String::new()), || Some("hola".into())).as_deref(), Some("hola"));
         assert_eq!(contents(Some("a".into()), || None).as_deref(), Some("a"));
         assert_eq!(contents(None, || None), None);
+    }
+
+    #[test]
+    fn a_spreadsheet_cell_takes_text_and_a_list_row_does_not() {
+        assert_eq!(focus_role(UIA_DataItemControlTypeId), None);
+        assert_eq!(focus_role(UIA_ListItemControlTypeId), Some("AXRow"));
     }
 
     #[test]
