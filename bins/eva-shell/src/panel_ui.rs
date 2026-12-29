@@ -711,6 +711,16 @@ mod tests {
         }
     }
 
+    /// For looking at the page in any browser: serves it for ten minutes. The
+    /// test program must sit beside `eva`.
+    #[test]
+    #[ignore = "waits for somebody to look"]
+    fn serve_the_panel_to_look_at_it() {
+        let server = start().unwrap();
+        eprintln!("http://127.0.0.1:{}/?t={}", server.port, server.token);
+        std::thread::sleep(Duration::from_secs(600));
+    }
+
     #[test]
     fn an_unknown_fix_does_nothing() {
         let result = fix("rm -rf /");

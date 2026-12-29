@@ -8,16 +8,16 @@ EVA01 es MIT (ver `LICENSE`). Incluye o descarga lo siguiente. Generado por
 `eva model install` descarga, desde Hugging Face, conversiones a ONNX de modelos de
 NVIDIA, bajo la licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
 
-- Canary 1B Flash y Canary 180M Flash â€” Â© NVIDIA; conversiÃ³n a ONNX (int8) de
+- Canary 1B Flash y Canary 180M Flash — © NVIDIA; conversión a ONNX (int8) de
   [istupakov](https://huggingface.co/istupakov).
-- El preprocesador `nemo128.onnx` â€” de `parakeet-tdt-0.6b-v3` (Â© NVIDIA, CC BY 4.0),
-  conversiÃ³n de istupakov.
+- El preprocesador `nemo128.onnx` — de `parakeet-tdt-0.6b-v3` (© NVIDIA, CC BY 4.0),
+  conversión de istupakov.
 
 Los modelos no se distribuyen con EVA01: se descargan al instalarlos.
 
 ## Dependencias de Rust (311)
 
-| Crate | VersiÃ³n | Licencia |
+| Crate | Versión | Licencia |
 |---|---|---|
 | [adler2](https://github.com/oyvindln/adler2) | 2.0.1 | 0BSD OR MIT OR Apache-2.0 |
 | [aho-corasick](https://github.com/BurntSushi/aho-corasick) | 1.1.5 | Unlicense OR MIT |

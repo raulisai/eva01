@@ -124,6 +124,16 @@ fn is_bare_page(read_only: bool, value: &str) -> bool {
         && value.split_once(':').is_some_and(|(scheme, _)| scheme.len() > 1 && !scheme.contains(char::is_whitespace))
 }
 
+/// What a field holds. Some rich editors have a value that is always empty, so
+/// an empty one is checked against the text; a field that is just empty stays
+/// `Some("")`, which is a place to type, unlike `None`.
+fn contents(value: Option<String>, whole: impl FnOnce() -> Option<String>) -> Option<String> {
+    match value {
+        Some(value) if !value.is_empty() => Some(value),
+        empty => whole().or(empty),
+    }
+}
+
 /// The focused element of whatever app is in front, read for a paste.
 pub fn focused_text(_frontmost_pid: Option<i32>) -> Option<FocusText> {
     let element = focused()?;
@@ -143,12 +153,7 @@ pub fn focused_text(_frontmost_pid: Option<i32>) -> Option<FocusText> {
         }
         let text: Option<IUIAutomationTextPattern> = pattern(&element, UIA_TextPatternId);
         let whole = || text.as_ref()?.DocumentRange().ok()?.GetText(TEXT_LIMIT).ok().map(|t| t.to_string());
-        Some(FocusText {
-            // Some rich editors have a value that is always empty.
-            value: value.filter(|v| !v.is_empty()).or_else(whole),
-            has_cursor: text.is_some(),
-            role: role.map(str::to_string),
-        })
+        Some(FocusText { value: contents(value, whole), has_cursor: text.is_some(), role: role.map(str::to_string) })
     }
 }
 
@@ -322,6 +327,20 @@ mod tests {
         assert!(!is_bare_page(false, "https://github.com/"), "an address typed in a field is text");
         assert!(!is_bare_page(true, "Nota: solo lectura"[5..].trim()));
         assert!(!is_bare_page(true, "C:\\notas.txt"));
+    }
+
+    #[test]
+    fn an_empty_field_is_not_mistaken_for_no_field() {
+        assert_eq!(contents(Some(String::new()), || None).as_deref(), Some(""));
+        assert_eq!(contents(Some(String::new()), || Some("hola".into())).as_deref(), Some("hola"));
+        assert_eq!(contents(Some("a".into()), || None).as_deref(), Some("a"));
+        assert_eq!(contents(None, || None), None);
+    }
+
+    #[test]
+    #[ignore = "prints what has the focus, to check it against a real window"]
+    fn show_what_has_the_focus() {
+        eprintln!("{:?} {:?}", focused_text(None), crate::ax::text_target_focused(None));
     }
 
     #[test]
