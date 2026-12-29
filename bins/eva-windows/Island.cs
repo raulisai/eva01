@@ -35,6 +35,7 @@ sealed class Island : ApplicationContext {
 
     Island(bool demo){
         pill.Toggle=delegate{Say("toggle",true);};
+        pill.Cancel=delegate{Say("cancel",true);};
         pill.Choose=delegate(int index){Say("choice",index);};
         pill.History=delegate{Say("panel","historial");};
         pill.Reactions=delegate{ShowReactions(true);};
@@ -116,14 +117,19 @@ sealed class Demo {
     public static void Shots(string folder){
         Directory.CreateDirectory(folder);
         int i=0;
+        using(var picker=new ReactionPicker())using(var frame=picker.DrawFrame())frame.Save(Path.Combine(folder,"99.png"));
         using(var pill=new Pill()){
             pill.Idle(true,"Listo");
             foreach(var state in States()){
                 pill.Content(state);pill.Settle();
-                using(var frame=pill.DrawFrame())
-                using(var shot=new Bitmap(frame.Width+40,frame.Height+40)){
-                    using(var g=Graphics.FromImage(shot)){g.Clear(Color.FromArgb(122,140,150));g.DrawImage(frame,20,20,frame.Width,frame.Height);}
-                    shot.Save(Path.Combine(folder,(i++).ToString("00")+".png"));
+                // While listening, also the drops on their way out.
+                foreach(float drops in state!=null && state.activity=="listening"?new[]{0f,0.35f,0.65f,1f}:new[]{0f}){
+                    pill.Spread(drops);
+                    using(var frame=pill.DrawFrame())
+                    using(var shot=new Bitmap(frame.Width+40,frame.Height+40)){
+                        using(var g=Graphics.FromImage(shot)){g.Clear(Color.FromArgb(122,140,150));g.DrawImage(frame,20,20,frame.Width,frame.Height);}
+                        shot.Save(Path.Combine(folder,(i++).ToString("00")+".png"));
+                    }
                 }
             }
         }

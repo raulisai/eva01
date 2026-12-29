@@ -14,9 +14,9 @@ Deja el paquete en `target\EVA01-App`, lo copia a `%LOCALAPPDATA%\Programs\EVA01
 
 ## Uso
 
-- **Mantén Alt + Espacio** y habla; al soltar, el texto aparece donde está el cursor. También puedes hacer clic en la píldora para empezar y otra vez para terminar. Esc cancela.
+- **Mantén Alt + Espacio** y habla; al soltar, el texto aparece donde está el cursor. También puedes hacer clic en la píldora para empezar y otra vez para terminar. Al pasar el mouse mientras dictas salen dos gotas a los lados: ✕ descarta y ■ termina. Esc también descarta.
 - **Clic en el icono** junto al reloj abre el panel. **Clic derecho** muestra el menú: tareas, últimos dictados, reacciones, atajo, micrófono y último aviso.
-- **Mayús + clic** (o clic central) en la píldora abre las reacciones rápidas. Clic derecho en una reacción copia su imagen.
+- **Mayús + clic** (o clic central) en la píldora en reposo abre las reacciones rápidas. Clic derecho en una reacción copia su imagen.
 - El atajo se cambia en Panel → Configuración → «Pulsar tecla…». `rctrl` usa el Ctrl derecho solo, como la tecla fn de un Mac.
 - El inicio automático se activa con `eva startup enable` o desde Doctor.
 

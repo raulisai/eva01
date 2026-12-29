@@ -20,6 +20,8 @@ const RETRY: Duration = Duration::from_secs(3);
 pub enum Event {
     /// A click on the pill: start or finish a dictation.
     Toggle,
+    /// Drop the dictation in progress.
+    Cancel,
     /// Open the panel at this page.
     Panel(String),
     /// Write this where the cursor is (a quick reaction).
@@ -109,6 +111,9 @@ fn event(line: &Value) -> Option<Event> {
     let text = |key: &str| line[key].as_str().map(str::to_string);
     if line["toggle"] == true {
         return Some(Event::Toggle);
+    }
+    if line["cancel"] == true {
+        return Some(Event::Cancel);
     }
     text("panel")
         .map(Event::Panel)
@@ -232,6 +237,7 @@ mod tests {
     #[test]
     fn what_the_renderer_says_is_understood() {
         assert_eq!(event(&json!({ "toggle": true })), Some(Event::Toggle));
+        assert_eq!(event(&json!({ "cancel": true })), Some(Event::Cancel));
         assert_eq!(event(&json!({ "panel": "historial" })), Some(Event::Panel("historial".into())));
         assert_eq!(event(&json!({ "insert": "♥" })), Some(Event::Insert("♥".into())));
         assert_eq!(event(&json!({ "copy": "♥" })), Some(Event::Copy("♥".into())));

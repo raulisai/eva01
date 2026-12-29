@@ -52,6 +52,7 @@ impl WindowsDesk {
     pub fn island_event(&mut self, event: Event, model: &mut ShellModel, now: Instant) -> Vec<Command> {
         match event {
             Event::Toggle => return model.toggle(now, Uuid::new_v4()),
+            Event::Cancel => return model.abandon_recording(),
             Event::Panel(page) => panel_ui::open(if page == "historial" { "dictado" } else { "" }),
             Event::Copy(text) => copy(&text, model, now),
             Event::Notice(text) => model.say(now, &text, Tone::Ok),

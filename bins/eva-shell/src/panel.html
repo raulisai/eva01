@@ -6,86 +6,88 @@
 <title>EVA01</title>
 <style>
   :root {
-    --bg: #f4f2ec; --side: #efece4; --card: #fbfaf7; --ink: #23211d; --muted: #77726a; --line: #e4e0d6;
-    --hover: #e7e3d8; --accent: #f5a134; --accent-ink: #2a1c05; --accent-line: #2a1c05; --link: #5b4bdb;
-    --ok: #1a8a45; --ok-bg: #e2f3e8; --warn: #a86a08; --warn-bg: #fbeed0; --fail: #c8322d; --fail-bg: #fbe4e2;
-    --code: #efece4; --dark: #16130f; --dark-ink: #f6f1e7; --logbg: #14120f; --logink: #d8d3c8; --shadow: 0 1px 2px rgba(0,0,0,.05);
+    --bg: #f2f3f7; --wash: radial-gradient(60vw 50vw at 88% -8%, #d5e4ff 0%, transparent 62%), radial-gradient(48vw 44vw at -6% 104%, #e6dcff 0%, transparent 60%), radial-gradient(38vw 34vw at 62% 112%, #d3f1f4 0%, transparent 60%);
+    --side: rgba(255,255,255,.42); --card: rgba(255,255,255,.62); --field: rgba(255,255,255,.72); --sheet: rgba(248,249,252,.86);
+    --ink: #1d1d1f; --muted: #6a6a70; --line: rgba(0,0,0,.08); --edge: rgba(255,255,255,.75);
+    --hover: rgba(0,0,0,.055); --accent: #0071e3; --accent-ink: #fff; --accent-line: transparent; --link: #0066cc;
+    --ok: #1d8a3e; --ok-bg: rgba(52,199,89,.16); --warn: #9a5b00; --warn-bg: rgba(255,159,10,.17); --fail: #cf2a20; --fail-bg: rgba(255,59,48,.13);
+    --code: rgba(0,0,0,.045); --logbg: rgba(22,23,28,.92); --logink: #d9dae0; --shadow: 0 1px 1px rgba(0,0,0,.02), 0 8px 28px rgba(30,40,80,.055); --frost: saturate(180%) blur(28px);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #141310; --side: #1a1915; --card: #1f1e19; --ink: #f1ede4; --muted: #9b968a; --line: #2f2d26;
-      --hover: #2a2822; --accent: #f5a134; --accent-ink: #1a1102; --accent-line: #f5a134; --link: #a79cff;
-      --ok: #4cd280; --ok-bg: #12301f; --warn: #f0b955; --warn-bg: #362a10; --fail: #ff6b64; --fail-bg: #3a1716;
-      --code: #26241e; --dark: #0c0b09; --dark-ink: #f6f1e7; --logbg: #0b0a08; --logink: #cfcabf; --shadow: none;
+      --bg: #0e0f13; --wash: radial-gradient(60vw 50vw at 88% -8%, #16294f 0%, transparent 62%), radial-gradient(48vw 44vw at -6% 104%, #2a1c4a 0%, transparent 60%), radial-gradient(38vw 34vw at 62% 112%, #0f3238 0%, transparent 60%);
+      --side: rgba(255,255,255,.045); --card: rgba(255,255,255,.065); --field: rgba(255,255,255,.075); --sheet: rgba(32,34,41,.86);
+      --ink: #f5f5f7; --muted: #a1a1a8; --line: rgba(255,255,255,.1); --edge: rgba(255,255,255,.1);
+      --hover: rgba(255,255,255,.09); --accent: #0a7cf0; --accent-ink: #fff; --link: #56a8ff;
+      --ok: #3ddc6b; --ok-bg: rgba(48,209,88,.17); --warn: #ffb340; --warn-bg: rgba(255,159,10,.17); --fail: #ff6961; --fail-bg: rgba(255,69,58,.18);
+      --code: rgba(255,255,255,.07); --logbg: rgba(0,0,0,.42); --logink: #cfd0d6; --shadow: none;
     }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { height: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
-  .app { display: grid; grid-template-columns: 250px 1fr; min-height: 100%; }
-  aside { background: var(--side); padding: 22px 14px; position: sticky; top: 0; height: 100vh; overflow: auto;
+  html { background: var(--bg); color-scheme: light dark; }
+  body { margin: 0; color: var(--ink); -webkit-font-smoothing: antialiased; background: var(--wash) fixed;
+    font: 14.5px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  .app { display: grid; grid-template-columns: 232px 1fr; min-height: 100%; }
+  aside { background: var(--side); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); border-right: 1px solid var(--line); padding: 22px 12px; position: sticky; top: 0; height: 100vh; overflow: auto;
     display: flex; flex-direction: column; }
-  .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; font-size: 21px; font-weight: 700; letter-spacing: -.02em; }
-  .logo { display: flex; align-items: center; gap: 2px; height: 22px; }
-  .logo i { display: block; width: 3px; border-radius: 2px; background: var(--ink); }
-  nav a { display: flex; align-items: center; gap: 11px; padding: 9px 12px; border-radius: 10px; color: var(--ink);
-    text-decoration: none; font-size: 15px; margin-bottom: 2px; }
-  nav a:hover { background: var(--hover); } nav a.on { background: var(--hover); font-weight: 600; }
-  nav a .ic { width: 20px; text-align: center; opacity: .85; }
-  nav .sep { height: 1px; background: var(--line); margin: 12px 8px; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 0 10px 22px; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .logo { display: flex; align-items: center; gap: 2px; height: 20px; }
+  .logo i { display: block; width: 2.5px; border-radius: 2px; background: linear-gradient(#1c73ff, #38d2ff); }
+  nav a { display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 9px; color: var(--ink);
+    text-decoration: none; font-size: 14px; margin-bottom: 1px; transition: background .15s; }
+  nav a:hover { background: var(--hover); } nav a.on { background: var(--hover); font-weight: 600; } nav a.on .gl { color: var(--accent); }
+  nav .sep { height: 1px; background: var(--line); margin: 10px; }
+  .gl { width: 1.25em; height: 1.25em; flex: none; vertical-align: -.27em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  nav .gl { color: var(--muted); }
   nav .badge { margin-left: auto; font-size: 11px; background: var(--fail); color: #fff; border-radius: 99px; padding: 1px 7px; }
   .spacer { flex: 1; }
   .side-note { font-size: 12.5px; color: var(--muted); padding: 12px; }
 
   main { padding: 34px 40px 80px; max-width: 1180px; width: 100%; }
   main > header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
-  h1 { font-size: 30px; margin: 0; letter-spacing: -.02em; font-weight: 650; }
-  h2 { font-size: 17px; margin: 0 0 10px; } h3 { font-size: 14px; margin: 22px 0 8px; color: var(--muted); font-weight: 600;
-    text-transform: uppercase; letter-spacing: .06em; }
+  h1 { font-size: 28px; margin: 0; letter-spacing: -.022em; font-weight: 650; }
+  h2 { font-size: 16px; font-weight: 600; margin: 0 0 10px; } h3 { font-size: 13.5px; margin: 24px 0 8px; color: var(--muted); font-weight: 600; }
   .sub { color: var(--muted); margin: 4px 0 0; font-size: 14px; }
-  .serif { font-family: ui-serif, "New York", Georgia, serif; font-weight: 500; letter-spacing: -.02em; }
 
-  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 22px; align-items: start; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 22px; align-items: start; }
   @media (max-width: 1000px) { .app { grid-template-columns: 1fr; } aside { position: static; height: auto; }
     .grid2 { grid-template-columns: 1fr; } main { padding: 22px 16px 60px; } }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-bottom: 16px; box-shadow: var(--shadow); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; margin-bottom: 16px; box-shadow: var(--shadow), inset 0 1px 0 var(--edge); }
   .card.flush { padding: 0; overflow: hidden; }
-  .hero { background: var(--dark); color: var(--dark-ink); border: 0; padding: 26px 28px; border-radius: 18px;
-    background-image: radial-gradient(circle at 85% 30%, rgba(245,161,52,.35), transparent 45%), radial-gradient(circle at 70% 90%, rgba(120,90,255,.25), transparent 40%); }
-  .hero h2 { font-family: ui-serif, "New York", Georgia, serif; font-size: 26px; font-weight: 500; margin: 0 0 6px; }
-  .hero p { margin: 0 0 16px; opacity: .8; }
-  .stat { margin-bottom: 14px; } .stat b { font-family: ui-serif, "New York", Georgia, serif; font-size: 34px; font-weight: 500; letter-spacing: -.02em; }
+  .stat { margin-bottom: 14px; } .stat b { font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
   .stat span { color: var(--muted); margin-left: 6px; }
   .kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; margin-bottom: 18px; }
   .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px 18px; }
-  .kpi b { display: block; font-family: ui-serif, "New York", Georgia, serif; font-size: 34px; font-weight: 500; letter-spacing: -.02em; }
+  .kpi b { display: block; font-size: 28px; font-weight: 600; letter-spacing: -.02em; }
   .kpi span { color: var(--muted); font-size: 13.5px; }
 
-  button, .btn { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--card);
-    color: var(--ink); padding: 8px 14px; text-decoration: none; display: inline-block; }
-  button:hover { border-color: var(--muted); } button:disabled { opacity: .5; cursor: default; }
-  button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); border: 1.5px solid var(--accent-line); font-weight: 600; }
-  button.light { background: #f6f1e7; color: #23211d; border-color: transparent; font-weight: 600; }
-  button.small { padding: 4px 10px; font-size: 13px; border-radius: 8px; }
+  button, .btn { font: inherit; font-weight: 500; cursor: pointer; border-radius: 99px; border: 0; background: var(--hover);
+    color: var(--ink); padding: 7px 15px; text-decoration: none; display: inline-block; transition: filter .15s, background .15s, transform .1s; }
+  button:hover, .btn:hover { filter: brightness(.94); } button:active, .btn:active { transform: scale(.97); } button:disabled { opacity: .45; cursor: default; }
+  @media (prefers-color-scheme: dark) { button:hover, .btn:hover { filter: brightness(1.2); } }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+  button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); }
+  button.small { padding: 4px 12px; font-size: 13px; }
   button.icon { border: 0; background: transparent; padding: 6px 8px; font-size: 16px; color: var(--muted); border-radius: 8px; }
   button.icon:hover { background: var(--hover); color: var(--ink); }
   button.danger { color: var(--fail); }
-  input[type=text], input[type=number], textarea, select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line);
-    border-radius: 10px; padding: 8px 12px; width: 100%; }
-  textarea { min-height: 84px; resize: vertical; } input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input[type=text], input[type=number], textarea, select { font: inherit; color: var(--ink); background: var(--field); border: 1px solid var(--line);
+    border-radius: 10px; padding: 7px 12px; width: 100%; }
+  select option { background: var(--bg); color: var(--ink); }
+  textarea { min-height: 84px; resize: vertical; } input:focus, textarea:focus, select:focus { outline: 3px solid color-mix(in srgb, var(--accent) 40%, transparent); outline-offset: 0; border-color: var(--accent); }
   label.f { display: block; font-size: 13.5px; font-weight: 600; margin: 14px 0 4px; }
   .help { font-size: 12.5px; color: var(--muted); margin-top: 3px; font-weight: 400; }
   .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; } .row > input { flex: 1; min-width: 160px; }
   .toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); }
   .toggle:last-child { border: 0; } .toggle .t { font-weight: 600; font-size: 14.5px; }
   .switch { position: relative; width: 42px; height: 24px; flex: none; } .switch input { opacity: 0; width: 0; height: 0; }
-  .switch span { position: absolute; inset: 0; background: var(--line); border-radius: 99px; transition: .15s; cursor: pointer; }
-  .switch span:before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .15s; }
-  .switch input:checked + span { background: var(--ok); } .switch input:checked + span:before { transform: translateX(18px); }
+  .switch span { position: absolute; inset: 0; background: color-mix(in srgb, var(--ink) 18%, transparent); border-radius: 99px; transition: .15s; cursor: pointer; }
+  .switch span:before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: .2s; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .switch input:checked + span { background: #34c759; } .switch input:checked + span:before { transform: translateX(18px); }
 
-  .day { font-size: 12.5px; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; margin: 26px 0 10px; display: flex; justify-content: space-between; }
+  .day { font-size: 13px; font-weight: 600; color: var(--muted); margin: 22px 0 8px; display: flex; justify-content: space-between; }
   .item { display: grid; grid-template-columns: 78px 1fr auto; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--line); align-items: start; }
   .item:last-child { border: 0; } .item:hover { background: rgba(127,127,127,.06); } .item .time { color: var(--muted); font-size: 13.5px; padding-top: 1px; }
   .item .txt { word-break: break-word; cursor: pointer; } .item .acts { display: flex; opacity: 0; } .item:hover .acts, .item.open .acts { opacity: 1; }
@@ -99,16 +101,16 @@
 
 
   /* --- reporte de un dictado que salió mal --- */
-  dialog.report { border: 1px solid var(--line); border-radius: 20px; background: var(--bg); color: var(--ink); padding: 0; width: min(760px, calc(100vw - 32px));
+  dialog.report { border: 1px solid var(--edge); border-radius: 22px; background: var(--sheet); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); color: var(--ink); padding: 0; width: min(760px, calc(100vw - 32px));
     max-height: calc(100vh - 40px); box-shadow: 0 24px 80px rgba(0,0,0,.35); }
-  dialog.report::backdrop { background: rgba(10,9,7,.55); backdrop-filter: blur(3px); }
-  .rp-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 8px; position: sticky; top: 0; background: var(--bg); z-index: 1; }
+  dialog.report::backdrop { background: rgba(10,12,20,.28); backdrop-filter: blur(6px); }
+  .rp-head { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 8px; position: sticky; top: 0; z-index: 1; }
   .rp-head h2 { margin: 0; font-size: 19px; } .rp-body { padding: 4px 22px 8px; overflow-y: auto; max-height: calc(100vh - 190px); }
   .rp-foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 14px 22px 18px; border-top: 1px solid var(--line); }
   .rp-step { margin: 18px 0 8px; font-weight: 650; font-size: 14.5px; } .rp-step small { color: var(--muted); font-weight: 400; margin-left: 6px; }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .seg button { padding: 12px 14px; text-align: left; border-radius: 14px; } .seg button b { display: block; font-size: 15px; } .seg button span { color: var(--muted); font-size: 12.5px; }
-  .seg button.on { border: 1.5px solid var(--accent-line); background: var(--accent); color: var(--accent-ink); } .seg button.on span { color: var(--accent-ink); opacity: .75; }
+  .seg button.on { background: var(--accent); color: var(--accent-ink); } .seg button.on span { color: var(--accent-ink); opacity: .75; }
   .rp-said { background: var(--code); border-radius: 12px; padding: 10px 14px; font-size: 14px; word-break: break-word; }
   .edit { display: grid; grid-template-columns: 1fr; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 11px 14px; margin-bottom: 9px; }
   .edit .pair { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; } .edit .pair .arrow { color: var(--muted); }
@@ -117,18 +119,18 @@
   .edit .tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } .edit .why { color: var(--muted); font-size: 12.5px; }
   .edit .opts { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13.5px; } .edit label.ck { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
   .edit.skip { opacity: .72; }
-  .pill.blue { background: rgba(91,75,219,.14); color: var(--link); }
+  .pill.blue { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--link); }
   .causes { display: flex; flex-wrap: wrap; gap: 8px; } .causes button { border-radius: 99px; padding: 6px 13px; font-size: 13.5px; } .causes button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
   .learned { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
   .learned:last-child { border-bottom: 0; } .learned code { background: var(--code); padding: 2px 7px; border-radius: 6px; }
 
-  .tabs { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; }
-  .tab { border-radius: 99px; padding: 6px 15px; font-size: 14px; color: var(--muted); } .tab.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+  .tabs { display: inline-flex; gap: 2px; margin-bottom: 16px; flex-wrap: wrap; background: var(--hover); border-radius: 14px; padding: 3px; }
+  .tab { border-radius: 11px; padding: 5px 14px; font-size: 13.5px; background: transparent; } .tab.on { background: var(--field); box-shadow: 0 1px 4px rgba(0,0,0,.12); font-weight: 600; }
   .pill { display: inline-block; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
   .pill.ok { background: var(--ok-bg); color: var(--ok); } .pill.warn { background: var(--warn-bg); color: var(--warn); }
   .pill.fail { background: var(--fail-bg); color: var(--fail); } .pill.mute { background: var(--code); color: var(--muted); }
   table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 14px; }
-  th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+  th { font-size: 12.5px; font-weight: 600; color: var(--muted); }
   code, pre { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; } pre { background: var(--code); border-radius: 10px; padding: 10px 12px; overflow: auto; white-space: pre-wrap; word-break: break-all; }
   .bars { display: flex; align-items: flex-end; gap: 6px; height: 150px; padding-top: 10px; }
   .bars div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; font-size: 11px; color: var(--muted); }
@@ -137,8 +139,7 @@
   .banner { border-radius: 14px; padding: 12px 16px; margin-bottom: 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .banner.warn { background: var(--warn-bg); color: var(--warn); } .banner.fail { background: var(--fail-bg); color: var(--fail); } .banner.ok { background: var(--ok-bg); color: var(--ok); }
   .banner .grow { flex: 1; }
-  .search { max-width: 260px; }
-  #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 10px 18px;
+  #toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: rgba(28,30,37,.78); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); color: #fff; padding: 10px 18px;
     border-radius: 12px; font-size: 14px; opacity: 0; pointer-events: none; transition: .2s; z-index: 9; } #toast.on { opacity: 1; }
 
   /* Doctor */
@@ -169,7 +170,7 @@
   .ord { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow); }
   .ord.bad { border-color: var(--fail); }
   .ord-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-  .ord-name { font-family: ui-serif, "New York", Georgia, serif; font-size: 21px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; }
+  .ord-name { font-size: 21px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; }
   .lvl { font-size: 12.5px; color: var(--muted); white-space: nowrap; background: var(--code); border-radius: 99px; padding: 3px 10px; }
   .pills { display: flex; flex-wrap: wrap; gap: 6px; }
   .step-pill { background: var(--code); border-radius: 99px; padding: 4px 11px; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -180,12 +181,12 @@
   .pc button { border: 0; background: transparent; padding: 0 5px; color: var(--muted); font-size: 14px; }
   .ord-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; }
   .ord-empty { text-align: center; padding: 46px 20px; border: 1.5px dashed var(--line); border-radius: 22px; background: var(--card); }
-  .ord-empty h2 { font-family: ui-serif, "New York", Georgia, serif; font-size: 26px; font-weight: 500; margin: 0 0 6px; }
+  .ord-empty h2 { font-size: 26px; font-weight: 500; margin: 0 0 6px; }
   .ord-empty .row { justify-content: center; margin-top: 16px; }
 
-  dialog.wizard { border: 1px solid var(--line); border-radius: 22px; background: var(--bg); color: var(--ink); padding: 0; width: min(780px, calc(100vw - 32px));
+  dialog.wizard { border: 1px solid var(--edge); border-radius: 22px; background: var(--sheet); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost); color: var(--ink); padding: 0; width: min(780px, calc(100vw - 32px));
     max-height: calc(100vh - 32px); box-shadow: 0 24px 80px rgba(0,0,0,.35); overflow: hidden; }
-  dialog.wizard::backdrop { background: rgba(10,9,7,.55); backdrop-filter: blur(3px); }
+  dialog.wizard::backdrop { background: rgba(10,12,20,.28); backdrop-filter: blur(6px); }
   .wz-head { padding: 18px 24px 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .wz-head h2 { margin: 0; font-size: 19px; }
   .wz-dots { display: flex; gap: 8px; padding: 0 24px 6px; }
@@ -195,12 +196,12 @@
   .wz-body { padding: 8px 24px 6px; overflow-y: auto; height: 430px; max-height: calc(100vh - 230px); }
   .wz-foot { display: flex; gap: 10px; justify-content: flex-end; align-items: center; padding: 14px 24px 18px; border-top: 1px solid var(--line); }
   .wz-foot .grow { flex: 1; }
-  .wz-big { font-family: ui-serif, "New York", Georgia, serif; font-size: 27px; font-weight: 500; letter-spacing: -.02em; margin: 14px 0 4px; }
+  .wz-big { font-size: 27px; font-weight: 500; letter-spacing: -.02em; margin: 14px 0 4px; }
   .wz-name { font-size: 20px; padding: 12px 16px; border-radius: 14px; }
   .wz-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 16px; }
   @media (max-width: 640px) { .wz-kinds { grid-template-columns: 1fr; } }
   .wz-kinds button { text-align: left; padding: 12px 14px; border-radius: 14px; } .wz-kinds button b { display: block; } .wz-kinds button span { color: var(--muted); font-size: 12.5px; }
-  .wz-kinds button.on { border: 1.5px solid var(--accent-line); background: var(--accent); color: var(--accent-ink); } .wz-kinds button.on span { color: var(--accent-ink); opacity: .75; }
+  .wz-kinds button.on { background: var(--accent); color: var(--accent-ink); } .wz-kinds button.on span { color: var(--accent-ink); opacity: .75; }
   .wz-step { display: grid; grid-template-columns: 30px 32px 1fr auto; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 9px 12px; margin-bottom: 8px; }
   .wz-step .n { width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--bg); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
   .wz-step .ic { font-size: 20px; text-align: center; } .wz-step .tx { word-break: break-word; } .wz-step .tx small { display: block; color: var(--muted); font-size: 12px; }
@@ -218,7 +219,7 @@
   @keyframes wzpop { from { transform: translateY(6px) scale(.98); opacity: 0; } }
   .wz-meter { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; margin: 12px 0; }
   .wz-meter .track { height: 9px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 8px 0 4px; }
-  .wz-meter .track i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #ffcf70); border-radius: 99px; transition: width .4s; }
+  .wz-meter .track i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent), #38d2ff); border-radius: 99px; transition: width .4s; }
   .wz-sugg { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .wz-sugg button { border-radius: 99px; padding: 5px 13px; font-size: 13.5px; border-style: dashed; }
   .wz-sum { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; margin: 10px 0; }
@@ -230,7 +231,7 @@
     <div class="brand"><span class="logo" aria-hidden="true"><i style="height:9px"></i><i style="height:18px"></i><i style="height:12px"></i><i style="height:21px"></i><i style="height:10px"></i></span>EVA01</div>
     <nav id="nav"></nav>
     <div class="spacer"></div>
-    <div class="side-note">Todo se guarda en tu equipo. Sin cupos, sin plan: esto es tu Pro.</div>
+    <div class="side-note">Todo se queda en tu equipo.</div>
   </aside>
   <main id="main"></main>
 </div>
@@ -244,6 +245,21 @@ const token = new URLSearchParams(location.search).get('t') || '';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const num = (n) => Number(n || 0).toLocaleString('es');
+/* Line icons, in the colour of the text around them. */
+const ART = {
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/>', chart: '<path d="M5 20v-7M12 20V4M19 20v-11"/>',
+  book: '<path d="M12 6.5C10 5 7 4.500 4 5v13c3-.5 6 0 8 1.500 2-1.500 5-2 8-1.500V5c-3-.5-6 0-8 1.500zM12 6.500v13"/>', bolt: '<path d="M13 3 5.500 13.500H11L10 21l8-11h-5.500z"/>',
+  check: '<circle cx="12" cy="12" r="8.500"/><path d="m8.500 12.300 2.500 2.500 4.700-5.300"/>', type: '<path d="M4 18 9 6l5 12M5.700 14h6.600"/><circle cx="17.500" cy="15.300" r="2.700"/><path d="M20.200 12.500V18"/>',
+  target: '<circle cx="12" cy="12" r="8.500"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>', ear: '<path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3.500" y="13.500" width="4" height="6.500" rx="1.800"/><rect x="16.500" y="13.500" width="4" height="6.500" rx="1.800"/>',
+  sliders: '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>', code: '<path d="m8.500 7-5 5 5 5M15.500 7l5 5-5 5"/>',
+  pulse: '<path d="M3 12.500h4l2.500-7 4.500 13 2.500-6H21"/>', help: '<circle cx="12" cy="12" r="8.500"/><path d="M9.700 9.700a2.400 2.400 0 1 1 3.400 2.200c-.8.4-1.100.9-1.100 1.700M12 16.300v.1"/>',
+  trash: '<path d="M4.500 7h15M9.500 7V4.500h5V7M6.500 7l.8 12.500h9.400L17.500 7M10.300 10.500v5.500M13.700 10.500v5.500"/>', app: '<rect x="4" y="4" width="16" height="16" rx="4.500"/><path d="M9.500 14.500 14.500 9.500M10.500 9.500h4v4"/>',
+  globe: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>', search: '<circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/>',
+  play: '<path d="M8 5.500v13l10.500-6.500z"/>', music: '<path d="M9 17.500V5.500l10-2v12"/><circle cx="6.700" cy="17.500" r="2.300"/><circle cx="16.700" cy="15.500" r="2.300"/>', pause: '<path d="M9 6v12M15 6v12"/>',
+  next: '<path d="M6 6v12l9-6zM18 6v12"/>', previous: '<path d="M18 6v12l-9-6zM6 6v12"/>', star: '<path d="m12 4 2.400 5 5.500.8-4 3.900.9 5.500L12 16.600l-4.800 2.600.9-5.500-4-3.900 5.500-.8z"/>',
+  clip: '<rect x="5.500" y="5" width="13" height="15.500" rx="2.500"/><path d="M9 5V3.500h6V5M9 11h6M9 15h4"/>', spark: '<path d="M12 4c.8 5 3 7.200 8 8-5 .8-7.200 3-8 8-.8-5-3-7.200-8-8 5-.8 7.200-3 8-8z"/>', warn: '<path d="M12 4.500 3.500 19h17zM12 10.500v4M12 16.800v.1"/>',
+};
+const glyph = (name) => `<svg class="gl" viewBox="0 0 24 24" aria-hidden="true">${ART[name]}</svg>`;
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 /* ---------- data ---------- */
@@ -281,15 +297,15 @@ const wordsOf = (text) => String(text ?? '').split(/(\s+)/).map((t) => /^\s*$/.t
 
 /* ---------- pages ---------- */
 const PAGES = [
-  ['dictado', '🎙', 'Dictado'], ['stats', '📊', 'Estadísticas'], ['diccionario', '📖', 'Diccionario'],
-  ['ordenes', '⚡', 'Órdenes'], ['tareas', '✅', 'Tareas'], ['estilo', 'Tт', 'Estilo'], ['calibracion', '🎯', 'Calibración'], ['revisar', '🎧', 'Revisar'], null,
-  ['config', '⚙️', 'Configuración'], ['dev', '🛠', 'Desarrollador'], ['doctor', '🩺', 'Doctor'], ['ayuda', '❔', 'Ayuda'],
+  ['dictado', glyph('mic'), 'Dictado'], ['stats', glyph('chart'), 'Estadísticas'], ['diccionario', glyph('book'), 'Diccionario'],
+  ['ordenes', glyph('bolt'), 'Órdenes'], ['tareas', glyph('check'), 'Tareas'], ['estilo', glyph('type'), 'Estilo'], ['calibracion', glyph('target'), 'Calibración'], ['revisar', glyph('ear'), 'Revisar'], null,
+  ['config', glyph('sliders'), 'Configuración'], ['dev', glyph('code'), 'Desarrollador'], ['doctor', glyph('pulse'), 'Doctor'], ['ayuda', glyph('help'), 'Ayuda'],
 ];
 let page = 'dictado', flaggedToday = 0;
 
 function renderNav() {
   $('#nav').innerHTML = PAGES.map((p) => p === null ? '<div class="sep"></div>' :
-    `<a href="#${p[0]}" class="${p[0] === page ? 'on' : ''}"><span class="ic">${p[1]}</span>${p[2]}${p[0] === 'calibracion' && flaggedToday ? `<span class="badge">${flaggedToday}</span>` : ''}</a>`).join('');
+    `<a href="#${p[0]}" class="${p[0] === page ? 'on' : ''}">${p[1]}${p[2]}${p[0] === 'calibracion' && flaggedToday ? `<span class="badge">${flaggedToday}</span>` : ''}</a>`).join('');
 }
 async function go() {
   const target = location.hash.replace('#', '') || 'dictado';
@@ -309,18 +325,16 @@ let historyRows = [], historyQuery = '', overview = null;
 RENDER.dictado = async () => {
   const [o, h] = await Promise.all([api('overview'), api('history', { limit: 400 })]);
   overview = o; historyRows = h.records; flaggedToday = o.flagged_today; renderNav();
-  $('#main').innerHTML = head('Hola de nuevo', `Palabra de activación: <b>«${esc(o.wake_word)}»</b>`) + `
+  $('#main').innerHTML = head('Dictado', `Mantén ${esc(SYS.dictation)} y habla. Para una orden, empieza con «${esc(o.wake_word)}».`) + `
   ${h.saving ? '' : `<div class="banner warn"><span class="grow">El historial está apagado: no se guarda lo que dictas.</span><button class="small" data-a="saveflag" data-key="history.save_transcripts" data-v="true">Activarlo</button></div>`}
   <div class="grid2"><div>
-    <div class="card hero"><h2>Haz que EVA01 suene como tú</h2><p>Configura estilos de escritura distintos para cada aplicación.</p><a class="btn light" href="#estilo">Empezar ahora</a></div>
-    <div class="row" style="justify-content:space-between;margin-top:22px"><h3 style="margin:0">Historial</h3>${h.records.length ? '<button class="small" data-a="clearhist">Vaciar historial</button>' : ''}<input class="search" type="text" id="hq" placeholder="Buscar…" value="${esc(historyQuery)}"></div>
+    <div class="row"><input type="text" id="hq" placeholder="Buscar en el historial" value="${esc(historyQuery)}">${h.records.length ? '<button data-a="clearhist">Vaciar</button>' : ''}</div>
     <div id="hist"></div>
   </div><div>
-    <div class="card"><div class="stat"><b>${num(o.total_words)}</b><span>palabras totales</span></div>
+    <div class="card"><div class="stat"><b>${num(o.total_words)}</b><span>palabras</span></div>
       <div class="stat"><b>${num(o.average_words)}</b><span>palabras por dictado</span></div>
       <div class="stat" style="margin:0"><b>${num(o.streak_days)}</b><span>días seguidos</span></div></div>
-    <div class="card"><h2>Sin límites</h2><p class="sub" style="margin:0">Hoy: ${num(o.today_words)} palabras en ${num(o.today_dictations)} dictados. Tu historial, diccionario y estadísticas viven en este ${SYS.pc}: no hay cupo semanal.</p></div>
-    <div class="card"><h2>${o.flagged_today ? `Marcaste ${o.flagged_today} hoy` : 'Calibra con tu voz'}</h2><p class="sub" style="margin:0 0 12px">Lo que sale mal (⚑) lo cuentas una vez —comando o dictado, qué querías decir, qué palabras— y EVA01 lo aprende.</p><a class="btn primary" href="#calibracion">Abrir calibración</a></div>
+    <div class="card"><h2>${o.flagged_today ? `Marcaste ${o.flagged_today} hoy` : 'Calibra con tu voz'}</h2><p class="sub" style="margin:0 0 12px">Marca con ⚑ lo que salga mal y EVA01 lo aprende.</p><a class="btn" href="#calibracion">Abrir calibración</a></div>
   </div></div>`;
   paintHistory();
 };
@@ -343,7 +357,7 @@ function itemHtml(r) {
     <div class="acts">${r.audio ? `<button class="icon" title="Escuchar" data-a="play" data-id="${r.id}">▶</button>` : ''}
       <button class="icon" title="Copiar" data-a="copy" data-id="${r.id}">⧉</button>
       <button class="icon" title="${r.bad ? 'Reportado: toca para editar el reporte' : 'Salió mal: contarle a EVA01 qué pasó'}" data-a="flag" data-id="${r.id}">⚑</button>
-      <button class="icon" title="Borrar del historial" data-a="delrow" data-id="${r.id}">🗑</button></div></div>`;
+      <button class="icon" title="Borrar del historial" data-a="delrow" data-id="${r.id}">${glyph('trash')}</button></div></div>`;
 }
 function detailHtml(r) {
   return `<div class="detail"><dl style="margin:0"><dt>Lo que oyó el modelo</dt><dd>${esc(r.raw) || '—'}</dd>
@@ -405,17 +419,17 @@ async function paintOrdenes() {
 
 /* --- Asistente de órdenes: se crean hablando y jugando --- */
 const STEP_KINDS = {
-  app: ['🚀', 'Abrir una app', 'Brave, Spotify, Notas…'],
-  url: ['🌐', 'Abrir una página', 'youtube.com/@micanal'],
-  search: ['🔎', 'Buscar en la web', 'clima de mañana'],
-  youtube: ['▶️', 'Poner algo en YouTube', 'música chill'],
-  play: ['🎵', 'Reproducir música', 'Enlace de Spotify o playlist de Música (vacío: seguir con lo que sonaba)'],
-  pause: ['⏸', 'Pausar la música', 'no necesita nada'],
-  next: ['⏭', 'Siguiente canción', 'no necesita nada'],
-  previous: ['⏮', 'Canción anterior', 'no necesita nada'],
+  app: [glyph('app'), 'Abrir una app', 'Brave, Spotify, Notas…'],
+  url: [glyph('globe'), 'Abrir una página', 'youtube.com/@micanal'],
+  search: [glyph('search'), 'Buscar en la web', 'clima de mañana'],
+  youtube: [glyph('play'), 'Poner algo en YouTube', 'música chill'],
+  play: [glyph('music'), 'Reproducir música', 'Enlace de Spotify o playlist de Música (vacío: seguir con lo que sonaba)'],
+  pause: [glyph('pause'), 'Pausar la música', 'no necesita nada'],
+  next: [glyph('next'), 'Siguiente canción', 'no necesita nada'],
+  previous: [glyph('previous'), 'Canción anterior', 'no necesita nada'],
 };
 const NO_VALUE = ['pause', 'next', 'previous'];
-const LEVELS = [[1, '🌱', 'Semilla'], [3, '🌿', 'Brote'], [5, '🌳', 'Árbol'], [8, '🏆', 'Maestro']];
+const LEVELS = [[1, glyph('star'), 'Semilla'], [3, glyph('star'), 'Brote'], [5, glyph('star'), 'Árbol'], [8, glyph('star'), 'Maestro']];
 const levelOf = (forms) => LEVELS.filter(([from]) => forms >= from).pop() || LEVELS[0];
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const foldPhrase = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
@@ -434,7 +448,7 @@ function stepToml(s) { return STEP_VERBS[s.kind] ? `${STEP_VERBS[s.kind]}: ${s.v
 const YT_SEARCH = /^https:\/\/www\.youtube\.com\/results\?search_query=(.+)$/;
 function stepLabel(s) {
   const yt = s.kind === 'url' && YT_SEARCH.exec(s.value);
-  if (yt) { let q = yt[1]; try { q = decodeURIComponent(q.replace(/\+/g, ' ')); } catch { /* se deja como está */ } return ['▶️', 'Buscar en YouTube', q]; }
+  if (yt) { let q = yt[1]; try { q = decodeURIComponent(q.replace(/\+/g, ' ')); } catch { /* se deja como está */ } return [glyph('play'), 'Buscar en YouTube', q]; }
   const [icon] = STEP_KINDS[s.kind] || STEP_KINDS.app;
   if (s.kind === 'play') return [icon, s.value ? 'Reproducir' : 'Reanudar la música', s.value];
   if (NO_VALUE.includes(s.kind)) return [icon, STEP_KINDS[s.kind][1], ''];
@@ -499,13 +513,13 @@ function wzName() {
   return `<div class="wz-big">¿Cómo se llama tu orden?</div>
     <p class="sub" style="margin-top:0">Es lo que dirás después de «${esc(ordData.wake_word)}». Escríbelo o díctalo.</p>
     <div class="row"><input type="text" id="wz-name" class="wz-name" placeholder="Ver mi canal favorito" value="${esc(wz.name)}" autocomplete="off">
-      <button data-wz="${listening ? 'teachstop' : 'listenname'}" title="Decirlo con la voz">${listening ? (wz.ready ? '● Escuchando…' : 'Preparando…') : '🎙 Dilo'}</button></div>
+      <button data-wz="${listening ? 'teachstop' : 'listenname'}" title="Decirlo con la voz">${listening ? (wz.ready ? '● Escuchando…' : 'Preparando…') : glyph('mic') + ' Dilo'}</button></div>
     ${wz.name ? '' : `<div class="wz-sugg">${examples.map((e) => `<button data-wz="example" data-name="${esc(e)}">${esc(e)}</button>`).join('')}</div>`}`;
 }
 
 /* 2 · receta */
 function wzRecipe() {
-  const kinds = [['open', '🚀', 'Abrir cosas', 'apps, páginas, búsquedas'], ['insert', '📋', 'Pegar un texto', 'un correo, una firma…'], ['task', '🤖', 'Tarea para un agente', 'Codex o Claude Code']];
+  const kinds = [['open', glyph('app'), 'Abrir cosas', 'apps, páginas, búsquedas'], ['insert', glyph('clip'), 'Pegar un texto', 'un correo, una firma…'], ['task', glyph('spark'), 'Tarea para un agente', 'Codex o Claude Code']];
   let content;
   if (wz.kind === 'open') {
     const list = wz.steps.length ? wz.steps.map((s, i) => {
@@ -515,7 +529,7 @@ function wzRecipe() {
     }).join('') : '<div class="empty" style="padding:22px 10px">Aún no hay pasos. Añade el primero abajo.</div>';
     const pick = wz.pick || 'app';
     content = `<div class="rp-step" style="margin-top:0">Se hará en este orden<small>las páginas se abren en tu navegador predeterminado · la música se controla en Spotify o Música</small></div>${list}
-      <div class="wz-add"><select id="wz-stepkind" data-wzc="pickkind">${Object.entries(STEP_KINDS).map(([k, [ic, l]]) => `<option value="${k}" ${k === pick ? 'selected' : ''}>${ic} ${l}</option>`).join('')}</select>
+      <div class="wz-add"><select id="wz-stepkind" data-wzc="pickkind">${Object.entries(STEP_KINDS).map(([k, [, l]]) => `<option value="${k}" ${k === pick ? 'selected' : ''}>${l}</option>`).join('')}</select>
         <input type="text" id="wz-stepval" placeholder="${esc(STEP_KINDS[pick][2])}" ${pick === 'app' ? 'list="wz-apps"' : ''} ${NO_VALUE.includes(pick) ? 'disabled' : ''} autocomplete="off"><button class="primary" data-wz="addstep">＋ Añadir</button></div>
       <datalist id="wz-apps">${ordData.apps.map((a) => `<option value="${esc(a)}">`).join('')}</datalist>`;
   } else {
@@ -540,13 +554,13 @@ function wzArena() {
     : !wz.ready ? '<div class="sub">Preparando el micrófono…</div>'
     : `<div><b>Te escucho… dilo ahora</b><div class="wz-bar"><i key="${wz.round}"></i></div><div class="help">Di «${esc(ordData.wake_word)}» o solo la frase, como prefieras.</div></div>`;
   const queue = wz.queue.map((q, i) => `<div class="wz-heard"><div>Oí: <b>«${esc(q)}»</b></div><div class="row" style="gap:6px"><button class="small primary" data-wz="accept" data-i="${i}">✔ Añadir</button><button class="small" data-wz="reject" data-i="${i}">✕</button></div></div>`).join('');
-  return `<div class="wz-arena" id="wz-arena"><button class="wz-mic ${live ? 'live' : ''}" data-wz="${live ? 'teachstop' : 'teachstart'}" title="${live ? 'Detener' : 'Empezar a escuchar'}">${live ? '■' : '🎙'}</button>
+  return `<div class="wz-arena" id="wz-arena"><button class="wz-mic ${live ? 'live' : ''}" data-wz="${live ? 'teachstop' : 'teachstart'}" title="${live ? 'Detener' : 'Empezar a escuchar'}">${live ? '■' : glyph('mic')}</button>
     <div style="margin-top:12px">${state}</div>${live ? '<div style="margin-top:10px"><button class="small" data-wz="teachstop">Ya está</button></div>' : ''}${queue}</div>`;
 }
 function wzDeck() {
-  const chips = [`<span class="pc main">⭐ ${esc(wz.name)}</span>`,
+  const chips = [`<span class="pc main">${glyph('star')} ${esc(wz.name)}</span>`,
     ...wz.phrases.map((p, i) => `<span class="pc">${esc(p)}<button data-wz="rmphrase" data-i="${i}" title="Quitar">✕</button></span>`),
-    ...wz.learned.map((l, i) => `<span class="pc learned" title="La aprendí sola: ${esc(l.how === 'confirmed' ? 'me dijiste que sí' : 'me la enseñaste')}">✨ ${esc(l.phrase)}<button data-wz="rmlearned" data-i="${i}" title="Olvidar">✕</button></span>`)];
+    ...wz.learned.map((l, i) => `<span class="pc learned" title="La aprendí sola: ${esc(l.how === 'confirmed' ? 'me dijiste que sí' : 'me la enseñaste')}">${glyph('spark')} ${esc(l.phrase)}<button data-wz="rmlearned" data-i="${i}" title="Olvidar">✕</button></span>`)];
   return `<div class="phrase-chips">${chips.join('')}</div>`;
 }
 function wzPhrases() {
@@ -564,7 +578,7 @@ function wzPhrases() {
 /* 4 · listo */
 function wzRecipeText() {
   if (wz.kind === 'open') return wz.steps.map((s) => { const [ic, what, value] = stepLabel(s); return `${ic} ${what} <b>${esc(value)}</b>`; }).join('<br>');
-  return `${wz.kind === 'insert' ? '📋 Pega' : '🤖 Pide al agente'}: <b>${esc(wz.text)}</b>`;
+  return `${wz.kind === 'insert' ? glyph('clip') + ' Pega' : glyph('spark') + ' Pide al agente'}: <b>${esc(wz.text)}</b>`;
 }
 function wzDone() {
   const forms = 1 + wz.phrases.length + wz.learned.length, [, icon, label] = levelOf(forms);
@@ -685,9 +699,9 @@ const WZ = {
 function orderCard(x, i) {
   const forms = 1 + x.also.length + x.learned.length, [, icon, label] = levelOf(forms);
   const steps = x.kind === 'open' ? x.steps.map((s) => { const [ic, what, value] = stepLabel(s); return `<span class="step-pill" title="${esc(what)} ${esc(value)}">${ic} ${esc(value || what)}</span>`; }).join('')
-    : x.kind === 'insert' ? `<span class="step-pill">📋 ${esc(x.target)}</span>` : x.kind === 'task' ? `<span class="step-pill">🤖 ${esc(x.target)}</span>` : '';
+    : x.kind === 'insert' ? `<span class="step-pill">${glyph('clip')} ${esc(x.target)}</span>` : x.kind === 'task' ? `<span class="step-pill">${glyph('spark')} ${esc(x.target)}</span>` : '';
   const chips = [`<span class="pc main">${esc(x.say)}</span>`, ...x.also.map((p) => `<span class="pc">${esc(p)}</span>`),
-    ...x.learned.map((l) => `<span class="pc learned" title="La aprendí sola">✨ ${esc(l.phrase)}<button data-a="forgetphrase" data-phrase="${esc(l.phrase)}" title="Olvidar">✕</button></span>`)].join('');
+    ...x.learned.map((l) => `<span class="pc learned" title="La aprendí sola">${glyph('spark')} ${esc(l.phrase)}<button data-a="forgetphrase" data-phrase="${esc(l.phrase)}" title="Olvidar">✕</button></span>`)].join('');
   return `<div class="ord ${x.error ? 'bad' : ''}"><div class="ord-top"><div class="ord-name">${esc(x.say)}</div><span class="lvl" title="Formas de pedirla que entiendo">${icon} ${plural(forms, 'forma', 'formas')}</span></div>
     ${x.error ? `<span class="pill fail">${esc(x.error)}</span>` : `<div class="pills">${steps}</div>`}
     <div class="phrase-chips">${chips}</div>
@@ -699,7 +713,7 @@ function ordersMine() {
   const warn = ordData.warnings.map((w) => `<div class="banner warn">${esc(w)}</div>`).join('');
   if (!c.length) return `${warn}<div class="ord-empty"><h2>Crea tu primera orden</h2><p class="sub" style="max-width:520px;margin:0 auto">Una orden es algo que EVA01 hace cuando la dices: abrir tu canal, preparar tu espacio de trabajo, pegar tu correo… Yo te voy guiando y tú me enseñas cómo la pedirías.</p>
     <div class="row"><button class="primary" data-a="newcmd">＋ Crear una orden</button></div><div class="wz-sugg" style="justify-content:center">${examples.map((e) => `<button data-a="newcmd" data-name="${esc(e)}">${esc(e)}</button>`).join('')}</div></div>`;
-  return `${warn}<div class="row" style="justify-content:space-between;margin-bottom:14px"><span class="sub">Cada orden se activa con «${esc(ordData.wake_word)}, …» y entiende todas las formas que le enseñes. Las ✨ las aprendió sola, con tu visto bueno.</span><button class="primary" data-a="newcmd">＋ Nueva orden</button></div>
+  return `${warn}<div class="row" style="justify-content:space-between;margin-bottom:14px"><span class="sub">Cada orden se activa con «${esc(ordData.wake_word)}, …» y entiende todas las formas que le enseñes. Las ${glyph('spark')} las aprendió sola, con tu visto bueno.</span><button class="primary" data-a="newcmd">＋ Nueva orden</button></div>
     <div class="ord-grid">${c.map(orderCard).join('')}</div>`;
 }
 
@@ -762,7 +776,7 @@ function paintStyle(c) {
 /* --- Calibración --- */
 function feedbackHtml(f) {
   const bad = (f.words || []).filter((w) => w.heard || w.meant);
-  return `<div style="margin:6px 0 10px"><span class="pill ${f.kind === 'command' ? 'blue' : 'mute'}">${f.kind === 'command' ? '⚡ era una orden' : '🎙 era un dictado'}</span>
+  return `<div style="margin:6px 0 10px"><span class="pill ${f.kind === 'command' ? 'blue' : 'mute'}">${f.kind === 'command' ? glyph('bolt') + ' era una orden' : glyph('mic') + ' era un dictado'}</span>
     ${(f.causes || []).map((c) => `<span class="pill mute">${esc((CAUSES.find((x) => x[0] === c) || [])[1] || c)}</span>`).join(' ')}
     ${f.note ? `<p class="help" style="margin:6px 0 0">${esc(f.note)}</p>` : ''}
     ${bad.length ? `<div style="margin-top:8px">${bad.map((w) => `<div class="learned"><span><code>${esc(w.heard || '(nada)')}</code> → <code>${esc(w.meant || '(sobra)')}</code> <span class="help">${esc(w.category || '')}${STAGES[w.stage] ? ' · ' + STAGES[w.stage][0] : ''}</span></span><span class="help">${w.learn ? 'aprendida' : w.dict ? 'diccionario' : 'solo registro'}</span></div>`).join('')}</div>` : ''}</div>`;
@@ -802,7 +816,7 @@ function calCard(l) {
     <div class="row"><button class="primary" id="calbtn" data-a="calstart">Calibrar mi voz</button><button id="calstop" data-a="calstop" hidden>Detener</button>
       <span class="help" id="callast">${last ? `Última calibración: ${esc(last)}` : 'Aún no has calibrado.'}</span></div>
     <div id="calrun" hidden style="margin-top:16px"><div id="calbar" style="height:6px;border-radius:99px;background:var(--code);overflow:hidden"><i id="calfill" style="display:block;height:100%;width:0;background:var(--accent);transition:width .3s"></i></div>
-      <div id="calnow" class="serif" style="font-size:26px;margin:14px 0 2px"></div><div id="calheard" class="sub" style="min-height:1.5em"></div><pre id="callog" style="max-height:220px;margin-top:10px"></pre></div></div>`;
+      <div id="calnow" style="font-size:24px;font-weight:600;margin:14px 0 2px"></div><div id="calheard" class="sub" style="min-height:1.5em"></div><pre id="callog" style="max-height:220px;margin-top:10px"></pre></div></div>`;
 }
 function learnedCard(l) {
   const row = (main, sub, kind, key) => `<tr><td>${main}</td><td class="sub">${sub}</td><td style="text-align:right"><button class="small danger" data-a="forget" data-kind="${kind}" data-key="${esc(key)}">Olvidar</button></td></tr>`;
@@ -1121,8 +1135,8 @@ function paintReport() {
     <div class="rp-step" style="margin-top:6px">Lo que EVA01 escribió</div><div class="rp-said">${r.text.trim() ? esc(r.text) : '<span class="sub">(vacío)</span>'}</div>
     ${r.audio ? `<div style="margin-top:8px"><audio controls src="/audio/${r.id}.wav?t=${encodeURIComponent(token)}" style="width:100%"></audio></div>` : ''}
     <div class="rp-step">1 · ¿Qué estabas haciendo?</div>
-    <div class="seg"><button data-rp="kind" data-k="dictation" class="${cmd ? '' : 'on'}"><b>🎙 Dictaba</b><span>Quería que se escribiera lo que dije</span></button>
-      <button data-rp="kind" data-k="command" class="${cmd ? 'on' : ''}"><b>⚡ Daba una orden</b><span>Quería que EVA01 hiciera algo («${esc(overview ? overview.wake_word : 'Adán')}, abre Brave»)</span></button></div>
+    <div class="seg"><button data-rp="kind" data-k="dictation" class="${cmd ? '' : 'on'}"><b>${glyph('mic')} Dictaba</b><span>Quería que se escribiera lo que dije</span></button>
+      <button data-rp="kind" data-k="command" class="${cmd ? 'on' : ''}"><b>${glyph('bolt')} Daba una orden</b><span>Quería que EVA01 hiciera algo («${esc(overview ? overview.wake_word : 'Adán')}, abre Brave»)</span></button></div>
     <div class="rp-step">2 · ¿Qué quisiste decir?<small>${cmd ? 'la orden completa, como la dijiste' : 'el texto tal como debía salir'}</small></div>
     <textarea id="rp-intended" placeholder="${cmd ? 'Adán, abre Brave' : 'Escribe el texto correcto'}">${esc(r.intended)}</textarea>
     <div class="rp-step">3 · Palabras que fallaron<small>EVA01 compara y te dice en qué etapa se torció cada una</small></div>
@@ -1187,7 +1201,7 @@ const RP = {
 let trData = null, trFilter = 'pending';
 RENDER.revisar = async () => { trData = await api('training', { filter: trFilter }); paintRevisar(); };
 async function trReload() { trData = await api('training', { filter: trFilter }); paintRevisar(); }
-const TR_KIND = { dictation: ['🎙', 'dictado', 'mute'], command: ['⚡', 'orden', 'blue'], empty: ['⚠', 'no se entendió nada', 'warn'] };
+const TR_KIND = { dictation: [glyph('mic'), 'dictado', 'mute'], command: [glyph('bolt'), 'orden', 'blue'], empty: [glyph('warn'), 'no se entendió nada', 'warn'] };
 function trWhen(r) {
   const d = r.at && /^\d{4}-/.test(r.at) ? new Date(r.at) : new Date((r.modified || 0) * 1000);
   return d.toLocaleString('es', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -1212,7 +1226,7 @@ function paintRevisar() {
     <div class="card"><div class="toggle"><div><div class="t">Modo entrenamiento</div><div class="help">Guarda el audio de cada dictado y orden <b>en este ${SYS.pc}</b> (nunca sale de aquí) junto con lo que se oyó. Lo que no revises se borra a los ${t.keep_days} días; lo que revises es tu corpus y se queda. Nada se guarda si hay un campo de contraseña enfocado.</div></div>
       <label class="switch"><input type="checkbox" data-a="trtoggle" ${t.enabled ? 'checked' : ''}><span></span></label></div>
       <div class="row" style="margin-top:8px"><span class="help">${num(t.samples)} audios · ${(t.bytes / 1048576).toFixed(1)} MB</span><span class="grow"></span><button class="small" data-a="fix" data-id="open_training">Abrir carpeta</button></div></div>
-    <div class="card"><div class="row" style="justify-content:space-between"><b>${t.reviewed >= t.goal ? '🏆' : '🎯'} ${t.reviewed} de ${t.goal} revisados</b><span class="sub">${t.reviewed >= t.goal ? 'Ya se puede medir con tu voz' : `faltan ${t.goal - t.reviewed} para poder comparar modelos con tu voz`}</span></div>
+    <div class="card"><div class="row" style="justify-content:space-between"><b>${t.reviewed >= t.goal ? glyph('star') : glyph('target')} ${t.reviewed} de ${t.goal} revisados</b><span class="sub">${t.reviewed >= t.goal ? 'Ya se puede medir con tu voz' : `faltan ${t.goal - t.reviewed} para poder comparar modelos con tu voz`}</span></div>
       <div class="wz-meter" style="border:0;padding:0;margin:8px 0 0"><div class="track"><i style="width:${pct}%"></i></div></div>
       <p class="help" style="margin:8px 0 0">Medir: <code>cargo run --release -p eva-eval -- --corpus "${esc(t.dir)}" --raw</code></p></div>
     <div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === trFilter ? 'on' : ''}" data-a="trtab" data-tab="${k}">${l}</button>`).join('')}</div>

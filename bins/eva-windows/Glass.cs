@@ -6,24 +6,6 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
 static class Glass {
-    internal static readonly Color Ink=Color.FromArgb(245,249,255), Surface=Color.FromArgb(31,43,63),
-        Frost=Color.FromArgb(46,61,84), Blue=Color.FromArgb(46,113,231);
-    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h,int attr,ref int value,int length);
-    [DllImport("dwmapi.dll")] static extern int DwmExtendFrameIntoClientArea(IntPtr h,ref Margins area);
-    [StructLayout(LayoutKind.Sequential)] struct Margins{public int left,right,top,bottom;}
-    public static void Style(Form form){
-        form.Icon=Brand.App;form.BackColor=Surface;
-        form.ForeColor=Ink;
-        form.HandleCreated+=delegate{
-            if(SystemInformation.HighContrast)return;
-            int dark=1,round=2,acrylic=3;
-            DwmSetWindowAttribute(form.Handle,20,ref dark,4);
-            DwmSetWindowAttribute(form.Handle,33,ref round,4);
-            var area=new Margins{left=-1,right=-1,top=-1,bottom=-1};
-            if(DwmSetWindowAttribute(form.Handle,38,ref acrylic,4)==0 &&
-               DwmExtendFrameIntoClientArea(form.Handle,ref area)==0)form.BackColor=Color.Black;
-        };
-    }
     public static GraphicsPath Round(RectangleF rect,float radius){
         var path=new GraphicsPath();
         float d=radius*2;
@@ -33,20 +15,16 @@ static class Glass {
         path.AddArc(rect.Left,rect.Bottom-d,d,d,90,90);
         path.CloseFigure();return path;
     }
-    public static void Clip(Control c,int radius){
-        c.SizeChanged+=delegate{
-            if(c.Width<2*radius || c.Height<2*radius)return;
-            using(var shape=Round(c.ClientRectangle,radius))c.Region=new Region(shape);
-        };
-        if(c.Width>=2*radius && c.Height>=2*radius)
-            using(var shape=Round(c.ClientRectangle,radius))c.Region=new Region(shape);
-    }
-    public static void ButtonStyle(Button b){
-        b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderSize=0;
-        b.UseVisualStyleBackColor=false;b.ForeColor=Ink;b.BackColor=Frost;
-        b.FlatAppearance.MouseOverBackColor=Color.FromArgb(62,84,116);
-        b.Cursor=Cursors.Hand;
-        Clip(b,14);
+    // A sheet of glass: see-through, lit from above, with a thin bright edge.
+    public static void Pane(Graphics g,Rectangle all,float radius,int alpha,Color top,Color bottom){
+        var inset=new RectangleF(all.X+0.7f,all.Y+0.7f,all.Width-1.4f,all.Height-1.4f);
+        using(var shell=Round(inset,Math.Min(radius,inset.Height/2)))
+        using(var tint=new LinearGradientBrush(all,Color.FromArgb(alpha*88/100,top),Color.FromArgb(alpha,bottom),90f))
+        using(var shine=new LinearGradientBrush(all,Color.FromArgb(alpha*60/100,255,255,255),Color.FromArgb(alpha*14/100,255,255,255),90f))
+        using(var rim=new Pen(shine,1f)){
+            g.FillPath(tint,shell);
+            g.DrawPath(rim,shell);
+        }
     }
     // Per-pixel premultiplied alpha keeps the desktop between strokes untouched.
     [StructLayout(LayoutKind.Sequential,Pack=1)]
