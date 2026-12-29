@@ -28,7 +28,12 @@ use std::time::Duration;
 
 const PAGE: &str = include_str!("panel.html");
 
+/// What the app is started with when it reopens itself (Windows).
+#[cfg(windows)]
+pub const RESTARTED: &str = "--reiniciado";
+
 /// The bundle id macOS files EVA01's permissions under.
+#[cfg(target_os = "macos")]
 const BUNDLE_ID: &str = "dev.eva01.app";
 /// The model the recommended install fetches (`eva model install`).
 const RECOMMENDED_MODEL: &str = "canary-1b-flash";
@@ -80,9 +85,68 @@ pub fn open(page: &str) {
         return;
     };
     let url = format!("http://127.0.0.1:{}/?t={}#{page}", server.port, server.token);
-    if let Err(e) = Command::new("open").arg(&url).spawn() {
+    if let Err(e) = open_with_system(&url) {
         tracing::warn!("no se pudo abrir el panel: {e}");
     }
+}
+
+/// Hands a page, a file or a folder to whatever opens it on this system.
+fn open_with_system(target: &str) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    return Command::new("open").arg(target).spawn().map(|_| ()).map_err(|e| e.to_string());
+    #[cfg(windows)]
+    return eva_macos::app::open(target).map_err(|e| e.to_string());
+}
+
+/// The sibling `eva` (the CLI that owns the data and the checks), ready for
+/// its arguments.
+fn eva() -> Command {
+    let mut path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("eva-shell"));
+    path.set_file_name(format!("eva{}", std::env::consts::EXE_SUFFIX));
+    let mut command = Command::new(path);
+    eva_process::hide_window(&mut command);
+    command
+}
+
+/// Ends a child started here. It leads no process group on a Mac, so there it
+/// is signalled alone; on Windows, with what it started.
+fn stop(pid: u32, how: eva_process::Stop) {
+    #[cfg(target_os = "macos")]
+    {
+        let signal = if how == eva_process::Stop::Now { "-9" } else { "-TERM" };
+        let _ = Command::new("kill").args([signal, &pid.to_string()]).status();
+    }
+    #[cfg(windows)]
+    eva_process::stop_tree(pid, how);
+}
+
+/// The page, told which system it is on and how the keys are called there.
+fn page() -> String {
+    let keys = eva_config::Config::load().config.hotkey;
+    let system = serde_json::json!({
+        "windows": cfg!(windows),
+        "pc": if cfg!(windows) { "PC" } else { "Mac" },
+        "dictation": crate::hotkeys::label(&keys.dictation),
+        "confirm": crate::hotkeys::label(&keys.confirm),
+        "cancel": crate::hotkeys::label(&keys.cancel),
+        "flag": crate::hotkeys::label(&keys.flag_bad),
+    });
+    PAGE.replacen("\"__SYSTEM__\"", &system.to_string().replace('<', "\\u003c"), 1)
+}
+
+/// The latest dictations as they were pasted, newest first (for the menu).
+#[cfg(windows)]
+pub fn latest_dictations(count: usize) -> Vec<String> {
+    let answer = panel_route("history", serde_json::json!({ "limit": count }).to_string().as_bytes());
+    let answer: serde_json::Value = serde_json::from_str(&answer).unwrap_or_default();
+    let records = answer["records"].as_array().or_else(|| answer["data"]["records"].as_array());
+    records
+        .into_iter()
+        .flatten()
+        .filter_map(|record| record["text"].as_str())
+        .filter(|text| !text.trim().is_empty())
+        .map(str::to_string)
+        .collect()
 }
 
 /// Whether the Doctor page asked for EVA01 to restart (to pick up a
@@ -179,7 +243,7 @@ fn handle(mut stream: TcpStream, port: u16, token: &str) {
         return respond(&mut stream, "403 Forbidden", "text/plain", "no");
     }
     match (request.method.as_str(), request.path.as_str()) {
-        ("GET", "/") => respond(&mut stream, "200 OK", "text/html", PAGE),
+        ("GET", "/") => respond(&mut stream, "200 OK", "text/html", &page()),
         ("GET", "/api/run") => {
             let smoke = param(&request.query, "smoke") == Some("1");
             respond(&mut stream, "200 OK", "application/json", &run_doctor(smoke).to_string());
@@ -234,12 +298,8 @@ fn panel_route(route: &str, body: &[u8]) -> String {
     if !shape_ok {
         return failed("ruta no válida");
     }
-    let Ok(mut child) = Command::new(eva_binary())
-        .args(["panel", route])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
+    let Ok(mut child) =
+        eva().args(["panel", route]).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn()
     else {
         return failed("no se pudo ejecutar `eva`");
     };
@@ -255,7 +315,7 @@ fn panel_route(route: &str, body: &[u8]) -> String {
         Ok(Ok(output)) if !output.stdout.is_empty() => String::from_utf8_lossy(&output.stdout).into_owned(),
         Ok(_) => failed("`eva` no respondió"),
         Err(_) => {
-            let _ = Command::new("kill").args(["-9", &pid.to_string()]).status();
+            stop(pid, eva_process::Stop::Now);
             failed("la operación tardó demasiado")
         }
     }
@@ -268,8 +328,7 @@ fn serve_audio(stream: &mut TcpStream, name: &str, range: Option<&str>) {
     let stem = name.strip_suffix(".wav").unwrap_or("");
     let is_uuid = uuid::Uuid::parse_str(stem).is_ok();
     // The audio of a flagged dictation (`harvest/`), or of one kept by training mode (`training/`).
-    let base = dirs::home_dir().map(|h| h.join("Library/Application Support/EVA01"));
-    let bytes = base.filter(|_| is_uuid).and_then(|base| {
+    let bytes = is_uuid.then(eva_config::support_dir).and_then(|base| {
         ["harvest", "training"]
             .iter()
             .find_map(|folder| std::fs::read(base.join(folder).join(format!("{stem}.wav"))).ok())
@@ -304,12 +363,7 @@ fn job_start(state: &'static Mutex<Job>, subcommand: &str, limit: Duration) -> s
     if running.running {
         return serde_json::json!({ "ok": false, "error": "ya hay una escucha en marcha" });
     }
-    let spawned = Command::new(eva_binary())
-        .arg(subcommand)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn();
+    let spawned = eva().arg(subcommand).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn();
     let Ok(mut child) = spawned else {
         return serde_json::json!({ "ok": false, "error": format!("no se pudo ejecutar `eva {subcommand}`") });
     };
@@ -338,7 +392,7 @@ fn job_start(state: &'static Mutex<Job>, subcommand: &str, limit: Duration) -> s
         });
         let status = rx.recv_timeout(limit);
         if status.is_err() {
-            let _ = Command::new("kill").args(["-9", &pid.to_string()]).status();
+            stop(pid, eva_process::Stop::Now);
         }
         for reader in readers {
             let _ = reader.join();
@@ -364,22 +418,16 @@ fn job_poll(state: &'static Mutex<Job>, from: usize) -> serde_json::Value {
 fn job_stop(state: &'static Mutex<Job>) -> serde_json::Value {
     let pid = job(state).pid;
     if let Some(pid) = pid {
-        let _ = Command::new("kill").args(["-TERM", &pid.to_string()]).status();
+        stop(pid, eva_process::Stop::Ask);
     }
     serde_json::json!({ "ok": true })
 }
 
 // ---- the diagnosis ----
 
-/// The sibling `eva` binary (the CLI that owns the checks).
-fn eva_binary() -> PathBuf {
-    let mut path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("eva-shell"));
-    path.set_file_name("eva");
-    path
-}
-
 /// What the shell itself can vouch for and the CLI cannot: macOS grants
 /// Accessibility per executable, so only this process can say whether *it* has it.
+#[cfg(target_os = "macos")]
 fn accessibility_check() -> serde_json::Value {
     if eva_macos::is_accessibility_trusted() {
         serde_json::json!({
@@ -397,6 +445,18 @@ fn accessibility_check() -> serde_json::Value {
     }
 }
 
+/// Windows asks no permission to write in other apps; what it does not allow
+/// is writing into one that runs as administrator.
+#[cfg(windows)]
+fn accessibility_check() -> serde_json::Value {
+    serde_json::json!({
+        "verdict": "ok", "name": "Escribir en otras aplicaciones",
+        "detail": "Windows no pide permiso; solo quedan fuera las ventanas abiertas como administrador, \
+                   y ahí el texto queda en el portapapeles",
+        "hint": null, "actions": [],
+    })
+}
+
 fn run_doctor(smoke: bool) -> serde_json::Value {
     let Ok(_guard) = RUN_LOCK.try_lock() else {
         return serde_json::json!({ "error": "ya hay un diagnóstico en marcha" });
@@ -406,7 +466,7 @@ fn run_doctor(smoke: bool) -> serde_json::Value {
     if smoke {
         args.push("--smoke");
     }
-    let output = run_with_timeout(&eva_binary(), &args, RUN_TIMEOUT);
+    let output = run_with_timeout(eva().args(&args), RUN_TIMEOUT);
     let Some(stdout) = output else {
         return serde_json::json!({ "error": "el diagnóstico no terminó a tiempo o `eva` no se pudo ejecutar" });
     };
@@ -426,10 +486,10 @@ fn run_doctor(smoke: bool) -> serde_json::Value {
     report
 }
 
-/// Runs `program` and returns its stdout, or `None` if it could not start or
+/// Runs `command` and returns its stdout, or `None` if it could not start or
 /// outlived `limit` (then it is killed).
-fn run_with_timeout(program: &std::path::Path, args: &[&str], limit: Duration) -> Option<String> {
-    let child = Command::new(program).args(args).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+fn run_with_timeout(command: &mut Command, limit: Duration) -> Option<String> {
+    let child = command.stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
     let pid = child.id();
     let (tx, rx) = mpsc::channel();
     std::thread::spawn(move || {
@@ -439,17 +499,13 @@ fn run_with_timeout(program: &std::path::Path, args: &[&str], limit: Duration) -
         // `eva doctor` exits 1 when a check failed; the report is still valid.
         Ok(Ok(output)) => Some(String::from_utf8_lossy(&output.stdout).into_owned()),
         _ => {
-            let _ = Command::new("kill").args(["-9", &pid.to_string()]).status();
+            stop(pid, eva_process::Stop::Now);
             None
         }
     }
 }
 
 // ---- the monitor ----
-
-fn logs_dir() -> PathBuf {
-    dirs::home_dir().map_or_else(std::env::temp_dir, |h| h.join("Library/Logs/EVA01"))
-}
 
 /// The last lines of the newest shell and worker logs, most recent last, with
 /// the model runtime's own chatter left out.
@@ -482,7 +538,7 @@ fn recent_logs() -> serde_json::Value {
 }
 
 fn newest_log(prefix: &str) -> Option<PathBuf> {
-    std::fs::read_dir(logs_dir())
+    std::fs::read_dir(eva_config::logs_dir())
         .ok()?
         .flatten()
         .filter(|e| e.file_name().to_string_lossy().starts_with(prefix))
@@ -492,8 +548,12 @@ fn newest_log(prefix: &str) -> Option<PathBuf> {
 
 // ---- the fixes ----
 
+#[cfg(target_os = "macos")]
 const ACCESSIBILITY_PANE: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility";
+#[cfg(target_os = "macos")]
 const MICROPHONE_PANE: &str = "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone";
+#[cfg(windows)]
+const MICROPHONE_PANE: &str = "ms-settings:privacy-microphone";
 
 /// Runs one of the fixed fixes the page offers. `id` is matched against a
 /// closed list; nothing from the request reaches a command line.
@@ -501,8 +561,14 @@ fn fix(id: &str) -> serde_json::Value {
     let done = |message: &str| serde_json::json!({ "ok": true, "message": message });
     let failed = |message: &str| serde_json::json!({ "ok": false, "message": message });
     match id {
+        #[cfg(target_os = "macos")]
         "open_accessibility" => open_target(ACCESSIBILITY_PANE, "Ajustes abierto en Accesibilidad: activa EVA01."),
+        "open_microphone" if cfg!(windows) => open_target(
+            MICROPHONE_PANE,
+            "Configuración abierta en Micrófono: activa el acceso para las aplicaciones de escritorio.",
+        ),
         "open_microphone" => open_target(MICROPHONE_PANE, "Ajustes abierto en Micrófono: activa EVA01."),
+        #[cfg(target_os = "macos")]
         "reset_accessibility" => {
             let reset = Command::new("tccutil").args(["reset", "Accessibility", BUNDLE_ID]).status();
             if !reset.is_ok_and(|s| s.success()) {
@@ -512,13 +578,13 @@ fn fix(id: &str) -> serde_json::Value {
             done("Permiso restablecido. Actívalo en Ajustes (se abrió) y pulsa «Reiniciar EVA01».")
         }
         "restart_app" => restart_app(),
-        "open_logs" => open_target(&logs_dir().to_string_lossy(), "Carpeta de registros abierta."),
+        "open_logs" => open_target(&eva_config::logs_dir().to_string_lossy(), "Carpeta de registros abierta."),
         "open_config" => open_support("config.toml", "Abierto config.toml."),
         "open_commands" => open_support("commands", "Carpeta de órdenes abierta."),
         "open_harvest" => open_support("harvest", "Carpeta de audios marcados abierta."),
         "open_training" => open_support("training", "Carpeta de entrenamiento abierta."),
         "enable_startup" => {
-            let ok = Command::new(eva_binary()).args(["startup", "enable"]).status().is_ok_and(|s| s.success());
+            let ok = eva().args(["startup", "enable"]).status().is_ok_and(|s| s.success());
             if ok {
                 done("EVA01 se abrirá al iniciar sesión.")
             } else {
@@ -533,22 +599,21 @@ fn fix(id: &str) -> serde_json::Value {
 /// Opens something inside EVA01's support folder (creating a missing folder,
 /// so the button never lands on "does not exist").
 fn open_support(name: &str, message: &str) -> serde_json::Value {
-    let Some(base) = dirs::home_dir().map(|h| h.join("Library/Application Support/EVA01")) else {
-        return serde_json::json!({ "ok": false, "message": "no se encontró la carpeta de datos" });
-    };
-    let path = base.join(name);
-    if !path.exists() && name != "config.toml" {
+    let path = eva_config::support_dir().join(name);
+    if name == "config.toml" {
+        let _ = eva_config::Config::ensure_file(&path);
+    } else if !path.exists() {
         let _ = std::fs::create_dir_all(&path);
     }
     if !path.exists() {
-        return serde_json::json!({ "ok": false, "message": "todavía no existe; guarda un cambio en Configuración primero" });
+        return serde_json::json!({ "ok": false, "message": "no se pudo crear" });
     }
     open_target(&path.to_string_lossy(), message)
 }
 
 fn open_target(target: &str, message: &str) -> serde_json::Value {
-    match Command::new("open").arg(target).spawn() {
-        Ok(_) => serde_json::json!({ "ok": true, "message": message }),
+    match open_with_system(target) {
+        Ok(()) => serde_json::json!({ "ok": true, "message": message }),
         Err(e) => serde_json::json!({ "ok": false, "message": format!("no se pudo abrir: {e}") }),
     }
 }
@@ -559,7 +624,7 @@ fn install_model() -> serde_json::Value {
         return serde_json::json!({ "ok": true, "message": "La descarga ya está en marcha." });
     }
     std::thread::spawn(|| {
-        let ok = Command::new(eva_binary())
+        let ok = eva()
             .args(["model", "install", RECOMMENDED_MODEL])
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -576,6 +641,7 @@ fn install_model() -> serde_json::Value {
 
 /// Quits EVA01 and, a moment later, opens it again. The reopen is a detached
 /// shell, so it outlives this process.
+#[cfg(target_os = "macos")]
 fn restart_app() -> serde_json::Value {
     let Some(bundle) = std::env::current_exe().ok().and_then(|exe| exe.ancestors().nth(3).map(PathBuf::from)) else {
         return serde_json::json!({ "ok": false, "message": "no se encontró la app" });
@@ -599,6 +665,19 @@ fn restart_app() -> serde_json::Value {
     serde_json::json!({ "ok": true, "message": "Reiniciando EVA01…" })
 }
 
+/// Quits EVA01 and opens it again: the new one waits for this one to be gone.
+#[cfg(windows)]
+fn restart_app() -> serde_json::Value {
+    let spawned = std::env::current_exe().and_then(|exe| {
+        Command::new(exe).arg(RESTARTED).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()
+    });
+    if let Err(e) = spawned {
+        return serde_json::json!({ "ok": false, "message": format!("no se pudo volver a abrir: {e}") });
+    }
+    RESTART.store(true, Ordering::SeqCst);
+    serde_json::json!({ "ok": true, "message": "Reiniciando EVA01…" })
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // tests are exempt from the workspace error-handling rule, see docs/ENGINEERING.md #2
 mod tests {
@@ -616,6 +695,19 @@ mod tests {
     fn a_panel_route_must_have_the_shape_of_a_route_name() {
         for route in ["", "../../bin/sh", "History", "a b", "history;ls", &"x".repeat(40)] {
             assert!(panel_route(route, b"{}").contains("ruta no v"), "{route:?}");
+        }
+    }
+
+    #[test]
+    fn the_page_knows_its_system_and_speaks_of_no_other() {
+        let page = page();
+        assert!(!page.contains("__SYSTEM__"));
+        assert!(page.contains(&format!("\"windows\":{}", cfg!(windows))));
+        // What is only true of a Mac must hang from a question about the system.
+        for line in page.lines().skip_while(|l| !l.contains("<body")) {
+            let mac_only = ["este Mac", "tu Mac", "del Mac", "macOS", "Ajustes del Sistema", "⌘↩", "⌃⌥", "brew "];
+            let named = mac_only.iter().find(|word| line.contains(**word));
+            assert!(named.is_none() || line.contains("SYS.windows ?"), "{named:?}: {line}");
         }
     }
 

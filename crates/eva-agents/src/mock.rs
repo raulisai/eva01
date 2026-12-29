@@ -10,6 +10,25 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use tokio::sync::mpsc::UnboundedSender;
 
+/// A command that does nothing for minutes, on either system.
+pub(crate) fn sleeping_command() -> tokio::process::Command {
+    let (program, args): (&str, &[&str]) =
+        if cfg!(windows) { ("ping", &["-n", "300", "127.0.0.1"]) } else { ("sleep", &["300"]) };
+    let mut command = tokio::process::Command::new(program);
+    command.args(args);
+    eva_process::hide_window(command.as_std_mut());
+    command
+}
+
+/// A command that ends at once, successfully, on either system.
+pub(crate) fn finished_command() -> tokio::process::Command {
+    let (program, args): (&str, &[&str]) = if cfg!(windows) { ("cmd", &["/c", "exit 0"]) } else { ("true", &[]) };
+    let mut command = tokio::process::Command::new(program);
+    command.args(args);
+    eva_process::hide_window(command.as_std_mut());
+    command
+}
+
 /// A scripted, in-memory [`AgentProvider`] for tests.
 pub struct MockProvider {
     id: &'static str,
@@ -134,8 +153,7 @@ impl AgentProvider for MockProvider {
 
         if self.hangs {
             let _ = events.send(AgentEvent::Started);
-            let child = tokio::process::Command::new("sleep")
-                .arg("300")
+            let child = sleeping_command()
                 .stdin(std::process::Stdio::null())
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
@@ -163,11 +181,10 @@ impl AgentProvider for MockProvider {
         }
 
         // A mock has no real child process to hand back, so it spawns a
-        // trivial one (`true`, universally available on Unix and present on
-        // macOS/Linux CI images) purely so `RunningAgent` has something to
+        // trivial one ([`finished_command`]) purely so `RunningAgent` has something to
         // hold — its exit code is never inspected, only the scripted
         // `outcome` above is what `RunningAgent::wait` returns.
-        let child = tokio::process::Command::new("true")
+        let child = finished_command()
             .stdout(std::process::Stdio::null())
             .spawn()
             .map_err(|source| AgentError::Spawn { provider: self.id, source })?;

@@ -19,7 +19,7 @@
 
 use crate::context::WorkerContext;
 use eva_intent::context::Recall;
-use eva_intent::{AppIndex, InterpretResult, Intent, Interpreted};
+use eva_intent::{AppIndex, Intent, InterpretResult, Interpreted};
 use eva_ipc::{WorkerState, WorkerToShell};
 use eva_mcp::DesktopService;
 use std::collections::HashMap;
@@ -334,14 +334,9 @@ fn hands_off(answer: &str) -> bool {
 /// listening after it does not hear it).
 async fn say(ctx: &WorkerContext, text: &str, wait: bool) {
     let (desktop, text) = (Arc::clone(&ctx.desktop), text.to_string());
-    let spoken = tokio::task::spawn_blocking(move || {
-        if wait {
-            desktop.speak_and_wait(&text)
-        } else {
-            desktop.speak(&text)
-        }
-    })
-    .await;
+    let spoken =
+        tokio::task::spawn_blocking(move || if wait { desktop.speak_and_wait(&text) } else { desktop.speak(&text) })
+            .await;
     if !matches!(spoken, Ok(Ok(()))) {
         tracing::warn!("no se pudo decir la respuesta en voz alta");
     }
@@ -355,9 +350,7 @@ async fn say(ctx: &WorkerContext, text: &str, wait: bool) {
 fn reply_for(intent: &Intent, turn: usize) -> Option<String> {
     let line = match intent {
         Intent::OpenApp { app } => pick(&["Listo, abrí {}.", "Ahí está {}.", "Abriendo {}."], turn).replace("{}", app),
-        Intent::OpenUrl { url } => {
-            pick(&["Listo, abrí {}.", "Ahí tienes {}."], turn).replace("{}", &site_of(url))
-        }
+        Intent::OpenUrl { url } => pick(&["Listo, abrí {}.", "Ahí tienes {}."], turn).replace("{}", &site_of(url)),
         Intent::CloseApp { app } => pick(&["Cerré {}.", "Listo, {} cerrado."], turn).replace("{}", app),
         Intent::WebSearch { query } => pick(&["Buscando {}.", "Aquí tienes {}."], turn).replace("{}", query),
         Intent::SearchInSite { query, site, .. } => {
@@ -372,7 +365,8 @@ fn reply_for(intent: &Intent, turn: usize) -> Option<String> {
     Some(line)
 }
 
-const TASK_ACKS: [&str; 3] = ["Va, se lo paso a un agente.", "Claro, me pongo con eso.", "Entendido, lo encargo ahora."];
+const TASK_ACKS: [&str; 3] =
+    ["Va, se lo paso a un agente.", "Claro, me pongo con eso.", "Entendido, lo encargo ahora."];
 const GOODBYES: [&str; 3] = ["De nada, aquí estoy.", "Con gusto. Hasta luego.", "Para eso estoy."];
 const FAILED: [&str; 2] = ["Eso no salió; te dejo el detalle en pantalla.", "No pude hacerlo; mira la pantalla."];
 
@@ -393,18 +387,22 @@ fn now_in_words() -> String {
     let now = chrono::Local::now();
     const DAYS: [&str; 7] = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
     const MONTHS: [&str; 12] = [
-        "enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre",
-        "noviembre", "diciembre",
+        "enero",
+        "febrero",
+        "marzo",
+        "abril",
+        "mayo",
+        "junio",
+        "julio",
+        "agosto",
+        "septiembre",
+        "octubre",
+        "noviembre",
+        "diciembre",
     ];
     let day = DAYS[now.weekday().num_days_from_monday() as usize];
     let month = MONTHS[now.month0() as usize];
-    format!(
-        "Ahora es {day} {} de {month} de {}, y son las {}:{:02}.",
-        now.day(),
-        now.year(),
-        now.hour(),
-        now.minute()
-    )
+    format!("Ahora es {day} {} de {month} de {}, y son las {}:{:02}.", now.day(), now.year(), now.hour(), now.minute())
 }
 
 #[cfg(test)]
@@ -598,8 +596,7 @@ mod tests {
             .build();
         let request_id = Uuid::new_v4();
         rig.ctx.conversation.mark_heard(request_id, false);
-        let events =
-            rig.run(ShellToWorker::RunIntentText { request_id, text: "Adán, abre Brave".to_string() }).await;
+        let events = rig.run(ShellToWorker::RunIntentText { request_id, text: "Adán, abre Brave".to_string() }).await;
         assert!(events.iter().any(|e| matches!(e, WorkerToShell::ListenAgain { .. })), "{events:?}");
 
         // Typed: nothing to listen for afterwards.
@@ -629,7 +626,9 @@ mod tests {
             )
             .await;
         assert!(
-            events.iter().any(|e| matches!(e, WorkerToShell::ConfirmationRequested { title, .. } if title.contains("agente"))),
+            events
+                .iter()
+                .any(|e| matches!(e, WorkerToShell::ConfirmationRequested { title, .. } if title.contains("agente"))),
             "{events:?}"
         );
         assert!(!events.iter().any(|e| matches!(e, WorkerToShell::TaskStarted { .. })));
@@ -637,22 +636,7 @@ mod tests {
 
     /// A fake local model on this Mac that always answers `content`.
     fn local_model(content: &'static str) -> String {
-        use std::io::{Read, Write};
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/v1", listener.local_addr().unwrap());
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { return };
-                let mut buffer = vec![0u8; 65536];
-                let _ = stream.read(&mut buffer);
-                let payload = serde_json::json!({"choices": [{"message": {"content": content}}]}).to_string();
-                let _ = stream.write_all(
-                    format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}", payload.len())
-                        .as_bytes(),
-                );
-            }
-        });
-        url
+        crate::testkit::model_server(serde_json::json!({"choices": [{"message": {"content": content}}]}))
     }
 
     fn answering(url: String) -> Rig {

@@ -6,6 +6,7 @@
 
 use crate::event::AgentEvent;
 use async_trait::async_trait;
+use eva_process::{stop_tree, Stop};
 use std::path::PathBuf;
 use thiserror::Error;
 use tokio::sync::mpsc::UnboundedSender;
@@ -142,10 +143,11 @@ impl RunningAgent {
 
     /// Cancels the running task: sends `SIGTERM`, waits briefly, and sends
     /// `SIGKILL` if the process has not exited — the "stop con
-    /// SIGTERM→SIGKILL" from `docs/PLAN.md` fase 6.
+    /// SIGTERM→SIGKILL" from `docs/PLAN.md` fase 6. Windows has no polite
+    /// signal: there both steps end the agent and everything it started.
     pub async fn cancel(mut self) -> AgentOutcome {
         if let Some(pid) = self.child.id() {
-            send_signal(pid, Signal::Term);
+            stop_tree(pid, Stop::Ask);
         }
 
         // Deliberately not `.is_ok()` on the outer `Result` alone: that only
@@ -159,7 +161,7 @@ impl RunningAgent {
 
         if !exited_gracefully {
             if let Some(pid) = self.child.id() {
-                send_signal(pid, Signal::Kill);
+                stop_tree(pid, Stop::Now);
             }
             let _ = self.child.wait().await;
         }
@@ -176,47 +178,6 @@ fn outcome_of(joined: Result<AgentOutcome, tokio::task::JoinError>) -> AgentOutc
             AgentOutcome::Failed { message: format!("la tarea que leía la salida del agente falló: {join_error}") }
         }
     }
-}
-
-/// The two signals [`RunningAgent::cancel`] needs. Kept as an enum instead of
-/// raw `libc` constants so the call sites read as intent, not magic numbers.
-enum Signal {
-    Term,
-    Kill,
-}
-
-#[cfg(unix)]
-fn send_signal(pid: u32, signal: Signal) {
-    let sig = match signal {
-        Signal::Term => libc::SIGTERM,
-        Signal::Kill => libc::SIGKILL,
-    };
-    // SAFETY: `kill` is called with a pid this process itself spawned (it
-    // came from `tokio::process::Child::id`) and a fixed, valid signal
-    // number; there is no memory unsafety here, only the possibility that
-    // the process has already exited, which `kill` reports as `ESRCH` and
-    // which this function intentionally ignores — cancelling an
-    // already-dead process is a no-op, not an error worth surfacing.
-    //
-    // The whole process group goes first (`-pid`): agent CLIs are launched
-    // as their own group leader (`stream::launch`), and the node/shell
-    // subprocesses they spawn would otherwise outlive a cancelled task. A
-    // negative pid only names a group this child actually leads — a pid
-    // cannot be reused while its group exists — so this can never signal
-    // anything unrelated; for a child that is not a group leader it is a
-    // harmless `ESRCH`, and the plain `pid` signal right after still lands.
-    unsafe {
-        libc::kill(-(pid as libc::pid_t), sig);
-        libc::kill(pid as libc::pid_t, sig);
-    }
-}
-
-#[cfg(not(unix))]
-fn send_signal(_pid: u32, _signal: Signal) {
-    // Windows process termination is a `docs/PLAN.md` "later" item (fase 10
-    // table: Windows support is deferred until needed). Nothing to do here
-    // yet; `RunningAgent::cancel` still aborts the reader task and returns
-    // `Cancelled` even without an OS-level kill.
 }
 
 /// How an agent run ended.
@@ -303,8 +264,7 @@ mod tests {
 
     #[tokio::test]
     async fn cancel_stops_a_well_behaved_process_quickly_via_sigterm_alone() {
-        let child = tokio::process::Command::new("sleep")
-            .arg("100")
+        let child = crate::mock::sleeping_command()
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
@@ -334,6 +294,7 @@ mod tests {
     // passed. Harmless once isolated like this (no shared file descriptors,
     // self-terminating), so left as-is rather than adding process-group
     // management just to avoid a background `sleep` nobody observes.
+    #[cfg(unix)] // Windows has no signal a process could ignore
     #[tokio::test]
     async fn cancel_escalates_to_sigkill_when_the_process_ignores_sigterm() {
         // A shell that explicitly traps (ignores) SIGTERM — the real-world
@@ -370,7 +331,7 @@ mod tests {
 
     #[tokio::test]
     async fn cancel_on_an_already_exited_process_does_not_hang_or_error() {
-        let mut child = tokio::process::Command::new("true").spawn().expect("spawning `true` must succeed");
+        let mut child = crate::mock::finished_command().spawn().expect("spawning `true` must succeed");
         // Let it exit on its own before cancel() ever touches it — cancelling
         // something already gone must be a graceful no-op, not a hang on a
         // signal to a pid that no longer exists.
@@ -383,7 +344,7 @@ mod tests {
 
     #[tokio::test]
     async fn wait_or_cancel_returns_the_natural_outcome_when_the_task_finishes_first() {
-        let child = tokio::process::Command::new("true").spawn().expect("spawning `true` must succeed");
+        let child = crate::mock::finished_command().spawn().expect("spawning `true` must succeed");
         let output_task = tokio::spawn(async { AgentOutcome::Completed { summary: Some("listo".to_string()) } });
         let running = RunningAgent::new(child, output_task);
 
@@ -393,8 +354,7 @@ mod tests {
 
     #[tokio::test]
     async fn wait_or_cancel_cancels_a_running_process_when_the_signal_fires() {
-        let child = tokio::process::Command::new("sleep")
-            .arg("100")
+        let child = crate::mock::sleeping_command()
             .stdin(std::process::Stdio::null())
             .stdout(std::process::Stdio::null())
             .stderr(std::process::Stdio::null())
@@ -415,7 +375,7 @@ mod tests {
 
     #[tokio::test]
     async fn wait_returns_the_output_tasks_outcome_once_the_process_exits() {
-        let child = tokio::process::Command::new("true").spawn().expect("spawning `true` must succeed");
+        let child = crate::mock::finished_command().spawn().expect("spawning `true` must succeed");
         let output_task = tokio::spawn(async { AgentOutcome::Completed { summary: Some("listo".to_string()) } });
         let running = RunningAgent::new(child, output_task);
 
@@ -425,7 +385,7 @@ mod tests {
 
     #[tokio::test]
     async fn wait_reports_a_failed_outcome_if_the_reader_task_itself_panics() {
-        let child = tokio::process::Command::new("true").spawn().expect("spawning `true` must succeed");
+        let child = crate::mock::finished_command().spawn().expect("spawning `true` must succeed");
         #[allow(clippy::panic)]
         // deliberately simulating a reader-task crash, to prove `wait()` degrades instead of propagating it
         let output_task = tokio::spawn(async { panic!("simulated reader-task crash") });

@@ -1060,7 +1060,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "dirs 5.0.1",
- "libc",
+ "eva-process",
  "proptest",
  "regex",
  "serde",
@@ -1068,7 +1068,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.20",
  "tokio",
- "toml",
+ "toml 0.8.2",
  "tracing",
  "uuid",
 ]
@@ -1101,14 +1101,16 @@ dependencies = [
  "eva-intent",
  "eva-ipc",
  "eva-macos",
+ "eva-process",
  "eva-store",
  "eva-text",
  "serde",
  "serde_json",
+ "sha2",
  "strsim",
  "tempfile",
  "tokio",
- "toml",
+ "toml 0.8.2",
  "toml_edit 0.20.2",
  "transcribe-rs",
  "uuid",
@@ -1123,7 +1125,7 @@ dependencies = [
  "serde",
  "tempfile",
  "thiserror 2.0.20",
- "toml",
+ "toml 0.8.2",
 ]
 
 [[package]]
@@ -1148,7 +1150,7 @@ dependencies = [
  "eva-store",
  "serde_json",
  "tokio",
- "toml",
+ "toml 0.8.2",
  "tracing",
  "uuid",
 ]
@@ -1181,6 +1183,7 @@ version = "0.2.0"
 dependencies = [
  "block2",
  "dirs 5.0.1",
+ "eva-process",
  "eva-text",
  "notify-rust",
  "objc2",
@@ -1194,6 +1197,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.20",
  "tracing",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -1214,20 +1218,30 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.20",
  "tokio",
- "toml",
+ "toml 0.8.2",
  "tracing",
  "tracing-subscriber",
  "ureq",
 ]
 
 [[package]]
-name = "eva-shell"
+name = "eva-process"
 version = "0.2.0"
 dependencies = [
  "dirs 5.0.1",
+ "libc",
+ "tempfile",
+ "windows 0.62.2",
+]
+
+[[package]]
+name = "eva-shell"
+version = "0.2.0"
+dependencies = [
  "eva-config",
  "eva-ipc",
  "eva-macos",
+ "eva-process",
  "global-hotkey",
  "objc2",
  "proptest",
@@ -1238,6 +1252,7 @@ dependencies = [
  "tracing-subscriber",
  "tray-icon",
  "uuid",
+ "winresource",
 ]
 
 [[package]]
@@ -1268,19 +1283,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "eva-windows"
-version = "0.2.0"
-dependencies = [
- "eva-audio",
- "eva-config",
- "eva-intent",
- "eva-text",
- "hound",
- "serde_json",
- "sha2",
-]
-
-[[package]]
 name = "eva-worker"
 version = "0.2.0"
 dependencies = [
@@ -1295,6 +1297,7 @@ dependencies = [
  "eva-ipc",
  "eva-macos",
  "eva-mcp",
+ "eva-process",
  "eva-store",
  "eva-text",
  "libc",
@@ -1305,7 +1308,7 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.20",
  "tokio",
- "toml",
+ "toml 0.8.2",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
@@ -3854,6 +3857,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "serde_spanned"
+version = "1.1.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
 name = "sha2"
 version = "0.10.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3942,7 +3954,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4"
 dependencies = [
  "libc",
- "windows-sys 0.60.2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4050,7 +4062,7 @@ dependencies = [
  "cfg-expr",
  "heck 0.5.0",
  "pkg-config",
- "toml",
+ "toml 0.8.2",
  "version-compare",
 ]
 
@@ -4298,9 +4310,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "185d8ab0dfbb35cf1399a6344d8484209c088f75f8f68230da55d48d95d43e3d"
 dependencies = [
  "serde",
- "serde_spanned",
+ "serde_spanned 0.6.9",
  "toml_datetime 0.6.3",
  "toml_edit 0.20.2",
+]
+
+[[package]]
+name = "toml"
+version = "1.2.3+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "26b1f26e9485c1fa43ee89fe76e9f3fb9e2e52bb227f8594b4d687496b83d073"
+dependencies = [
+ "indexmap",
+ "serde_core",
+ "serde_spanned 1.1.3",
+ "toml_datetime 1.1.3+spec-1.1.0",
+ "toml_parser",
+ "toml_writer",
+ "winnow 1.0.4",
 ]
 
 [[package]]
@@ -4314,9 +4341,9 @@ dependencies = [
 
 [[package]]
 name = "toml_datetime"
-version = "1.1.1+spec-1.1.0"
+version = "1.1.3+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3165f65f62e28e0115a00b2ebdd37eb6f3b641855f9d636d3cd4103767159ad7"
+checksum = "173f25c883cd2176a2d8212155638c0a60d484a9d84546d270866f40f56b6e49"
 dependencies = [
  "serde_core",
 ]
@@ -4340,7 +4367,7 @@ checksum = "396e4d48bbb2b7554c944bde63101b5ae446cff6ec4a24227428f15eb72ef338"
 dependencies = [
  "indexmap",
  "serde",
- "serde_spanned",
+ "serde_spanned 0.6.9",
  "toml_datetime 0.6.3",
  "winnow 0.5.40",
 ]
@@ -4352,19 +4379,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1340ea94a5856333492c9064b02c778b191dd2c853778d9609debdcdfea3a614"
 dependencies = [
  "indexmap",
- "toml_datetime 1.1.1+spec-1.1.0",
+ "toml_datetime 1.1.3+spec-1.1.0",
  "toml_parser",
  "winnow 1.0.4",
 ]
 
 [[package]]
 name = "toml_parser"
-version = "1.1.3+spec-1.1.0"
+version = "1.1.7+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1d38ac1cf9b95face32296c0a3ede1fdc270627c9d9c02a7274dd6d960dc4d56"
+checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow 1.0.4",
 ]
+
+[[package]]
+name = "toml_writer"
+version = "1.2.0+spec-1.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 
 [[package]]
 name = "tracing"
@@ -5405,6 +5438,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "23b97319f7b8343df12cc98938e5c3eb436064524c8d2b4e30a1d3a36eecdf81"
 dependencies = [
  "memchr",
+]
+
+[[package]]
+name = "winresource"
+version = "0.1.34"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a2bc6d36480b829272a5bdabf08e6dca8004761c1da7e35efef800540c66221b"
+dependencies = [
+ "toml 1.2.3+spec-1.1.0",
+ "version_check",
 ]
 
 [[package]]

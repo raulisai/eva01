@@ -41,7 +41,7 @@
 
 use crate::event::AgentEvent;
 use crate::provider::{AgentError, AgentProvider, AgentTask, McpInjection, ProviderStatus, RunningAgent};
-use crate::stream::{detect_cli, launch};
+use crate::stream::{cli, detect_cli, launch};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::Deserialize;
@@ -85,7 +85,7 @@ impl AgentProvider for ClaudeCodeProvider {
 /// so the flag combinations — the part that broke against the real CLI —
 /// are unit-testable without spawning anything.
 fn build_command(task: &AgentTask) -> Command {
-    let mut command = Command::new(BINARY);
+    let mut command = cli(BINARY);
     command
         .arg("-p")
         .arg(&task.prompt)

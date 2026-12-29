@@ -11,10 +11,14 @@
 //! rules on it, asks the user on the overlay when a policy says to, and
 //! audits it. Without it, this process runs standalone: the same gateway
 //! and the same policy from `config.toml`, but with nobody to ask, so
-//! anything that needs a confirmation is refused rather than allowed.
+//! anything that needs a confirmation is refused rather than allowed. On
+//! Windows, where people register it by hand in their agent, it asks in a
+//! window instead.
 
 use eva_config::{Config, Origin};
-use eva_gateway::{DenyAll, Gateway};
+#[cfg(not(windows))]
+use eva_gateway::DenyAll;
+use eva_gateway::Gateway;
 use eva_mcp::{ConfiguredProjects, DesktopService, EvaMcpServer, LocalService, RemoteService, SystemDesktop};
 use rmcp::transport::stdio;
 use rmcp::ServiceExt;
@@ -41,7 +45,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             Arc::new(RemoteService::new(socket, token))
         }
         None => {
-            tracing::info!("servidor MCP de EVA01 en modo independiente (sin nadie a quien pedirle confirmación)");
+            tracing::info!("servidor MCP de EVA01 en modo independiente");
             Arc::new(standalone_service()?)
         }
     };
@@ -53,6 +57,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     running.waiting().await?;
     Ok(())
+}
+
+/// Asks the user in a window of its own (Windows, standalone).
+#[cfg(windows)]
+struct AskInWindow;
+
+#[cfg(windows)]
+#[async_trait::async_trait]
+impl eva_gateway::Confirmer for AskInWindow {
+    async fn confirm(&self, title: &str, detail: &str, timeout: Duration) -> bool {
+        let (title, detail) = (title.to_string(), detail.to_string());
+        let asked = tokio::task::spawn_blocking(move || {
+            let approved = eva_macos::app::ask(&title, &detail, timeout);
+            // The app the user was in gets its focus back before anything is typed.
+            std::thread::sleep(Duration::from_millis(250));
+            approved
+        });
+        asked.await.unwrap_or(false)
+    }
 }
 
 /// The value after `--gateway`, if given.
@@ -77,7 +100,10 @@ fn standalone_service() -> Result<LocalService, Box<dyn std::error::Error>> {
     std::fs::create_dir_all(&support)?;
     let store = eva_store::Store::open(&support.join("eva.sqlite3"))?;
 
+    #[cfg(not(windows))]
     let confirmer = Arc::new(DenyAll);
+    #[cfg(windows)]
+    let confirmer = Arc::new(AskInWindow);
     let gateway = Arc::new(Gateway::new(config.gateway.clone(), store, confirmer.clone()));
     let projects = Arc::new(ConfiguredProjects::from_config(&config, std::env::current_dir()?));
     Ok(LocalService::new(

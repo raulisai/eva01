@@ -8,11 +8,18 @@
 //! does, and return `None` (not an error) without it — "nothing readable
 //! here" is a normal answer, and the callers all degrade on it.
 
+#[cfg(target_os = "macos")]
 use objc2_application_services::{AXError, AXUIElement};
+#[cfg(target_os = "macos")]
 use objc2_core_foundation::{CFBoolean, CFDictionary, CFRetained, CFString, CFType};
+#[cfg(target_os = "macos")]
 use std::ptr::NonNull;
 
+#[cfg(windows)]
+pub use crate::windows::uia::{focused_text, focused_window_title, prompt_for_accessibility, selected_text};
+
 /// How long any single accessibility query waits on an unresponsive app.
+#[cfg(target_os = "macos")]
 const MESSAGING_TIMEOUT_SECS: f32 = 0.4;
 
 /// Asks macOS to show its Accessibility permission dialog (once, if the
@@ -20,6 +27,7 @@ const MESSAGING_TIMEOUT_SECS: f32 = 0.4;
 /// the piece that used to be missing: posting a `CGEvent` never triggers the
 /// prompt by itself, so without this the user only ever learned about the
 /// permission from a notification.
+#[cfg(target_os = "macos")]
 pub fn prompt_for_accessibility() -> bool {
     // SAFETY: `kAXTrustedCheckOptionPrompt` is a valid, immortal `CFString`
     // constant, and the dictionary is exactly the `{prompt: true}` shape the
@@ -33,6 +41,7 @@ pub fn prompt_for_accessibility() -> bool {
 }
 
 /// The title of the focused window of the application with process id `pid`.
+#[cfg(target_os = "macos")]
 pub fn focused_window_title(pid: i32) -> Option<String> {
     // SAFETY: `new_application` is passed a pid AppKit itself just reported;
     // an app that has since quit yields an element whose queries fail, which
@@ -48,6 +57,7 @@ pub fn focused_window_title(pid: i32) -> Option<String> {
 /// in front, if that app exposes it. Many Chromium/Electron apps only build
 /// their accessibility tree once asked to (`AXManualAccessibility`), so that
 /// is set on the app first — harmless where unsupported.
+#[cfg(target_os = "macos")]
 pub fn selected_text(frontmost_pid: Option<i32>) -> Option<String> {
     if let Some(pid) = frontmost_pid {
         // SAFETY: as in `focused_window_title`.
@@ -112,6 +122,7 @@ pub struct FocusText {
 /// The focused element of whatever app is in front, read for a paste: `None`
 /// when it cannot be read at all (no permission, an app that hides its tree,
 /// nothing focused).
+#[cfg(target_os = "macos")]
 pub fn focused_text(frontmost_pid: Option<i32>) -> Option<FocusText> {
     if !crate::is_accessibility_trusted() {
         return None;
@@ -203,6 +214,7 @@ pub fn watch_paste(frontmost_pid: Option<i32>, before: Option<&FocusText>, wait:
     }
 }
 
+#[cfg(target_os = "macos")]
 pub(crate) fn set_timeout(element: &AXUIElement) {
     // SAFETY: a plain call on a valid element with a finite timeout.
     unsafe {
@@ -213,6 +225,7 @@ pub(crate) fn set_timeout(element: &AXUIElement) {
 /// Reads one attribute, following the Copy rule (the caller owns the
 /// returned reference). `None` for any failure — no such attribute, no
 /// permission, an app that did not answer in time.
+#[cfg(target_os = "macos")]
 pub(crate) fn attribute(element: &AXUIElement, name: &str) -> Option<CFRetained<CFType>> {
     let name = CFString::from_str(name);
     let mut value: *const CFType = std::ptr::null();
@@ -227,6 +240,7 @@ pub(crate) fn attribute(element: &AXUIElement, name: &str) -> Option<CFRetained<
     Some(unsafe { CFRetained::from_raw(value) })
 }
 
+#[cfg(target_os = "macos")]
 pub(crate) fn string_attribute(element: &AXUIElement, name: &str) -> Option<String> {
     let value = attribute(element, name)?;
     value.downcast_ref::<CFString>().map(ToString::to_string)

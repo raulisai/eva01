@@ -107,7 +107,7 @@ fn verify_dir(dir: &Path) -> i32 {
 
     let wav = std::env::temp_dir().join(format!("eva-verify-{}.wav", std::process::id()));
     if let Err(e) = speak_to_wav(VERIFY_SENTENCE, &wav) {
-        eprintln!("⚠ el modelo carga, pero no pude generar audio de prueba con `say` ({e}); pruébalo dictando.");
+        eprintln!("⚠ el modelo carga, pero no pude generar audio de prueba ({e}); pruébalo dictando.");
         return 0;
     }
     let samples = match transcribe_rs::audio::read_wav_samples(&wav) {
@@ -149,6 +149,7 @@ fn verify_dir(dir: &Path) -> i32 {
 
 /// Has macOS speak `text` into a 16 kHz mono 16-bit WAV, in a Spanish voice
 /// if one is installed.
+#[cfg(not(windows))]
 fn speak_to_wav(text: &str, out: &Path) -> Result<(), String> {
     for voice in ["Mónica", "Paulina", "Jorge"] {
         let status = std::process::Command::new("say")
@@ -163,6 +164,15 @@ fn speak_to_wav(text: &str, out: &Path) -> Result<(), String> {
         }
     }
     Err("no hay una voz en español instalada (Ajustes → Accesibilidad → Contenido hablado)".to_string())
+}
+
+/// The same with the voices of Windows, brought to what the model hears.
+#[cfg(windows)]
+fn speak_to_wav(text: &str, out: &Path) -> Result<(), String> {
+    let voice = eva_macos::voices::resolve("auto");
+    let wav = eva_macos::speech::synthesize(text, &voice).map_err(|e| e.to_string())?;
+    let samples = eva_audio::wav::read_as_16k(&wav).map_err(|e| e.to_string())?;
+    eva_audio::wav::write_mono_16k(out, &samples).map_err(|e| e.to_string())
 }
 
 /// Downloads `file` into `dir` with `curl`, resuming a partial `.part` file,
@@ -201,19 +211,14 @@ fn download(file: &ModelFile, dir: &Path) -> Result<(), String> {
     std::fs::rename(&part, dir.join(file.name)).map_err(|e| e.to_string())
 }
 
-/// The SHA-256 of `path`, lowercase hex, computed by macOS's own `shasum`
-/// (the same "use the system's tool" choice as `curl` for the download).
+/// The SHA-256 of `path`, lowercase hex.
 fn sha256_of(path: &Path) -> Result<String, String> {
-    let output = std::process::Command::new("shasum")
-        .args(["-a", "256"])
-        .arg(path)
-        .output()
-        .map_err(|e| format!("no se pudo ejecutar shasum: {e}"))?;
-    let text = String::from_utf8_lossy(&output.stdout);
-    match text.split_whitespace().next() {
-        Some(sum) if output.status.success() && sum.len() == 64 => Ok(sum.to_lowercase()),
-        _ => Err(format!("shasum no pudo leer {}", path.display())),
-    }
+    use sha2::{Digest, Sha256};
+    let mut hasher = Sha256::new();
+    std::fs::File::open(path)
+        .and_then(|mut file| std::io::copy(&mut file, &mut hasher))
+        .map_err(|e| format!("no se pudo leer {}: {e}", path.display()))?;
+    Ok(hasher.finalize().iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 fn part_path(dir: &Path, file: &ModelFile) -> PathBuf {

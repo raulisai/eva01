@@ -9,8 +9,21 @@ use tray_icon::Icon;
 /// Retina menu bar; the menu bar scales it down.
 const SIZE: u32 = 44;
 
-/// The icon for `state`.
+/// The icon for `state`. On Windows, EVA01's own ones (inside the
+/// executable, see `build.rs`), except the ring that asks for attention.
 pub fn render(state: TrayIcon) -> Icon {
+    #[cfg(windows)]
+    {
+        let resource = match state {
+            TrayIcon::Idle => Some(1),
+            TrayIcon::Listening => Some(2),
+            TrayIcon::Busy => Some(3),
+            TrayIcon::Attention => None,
+        };
+        if let Some(icon) = resource.and_then(|id| Icon::from_resource(id, Some((32, 32))).ok()) {
+            return icon;
+        }
+    }
     let rgba = pixels(state);
     #[allow(clippy::expect_used)] // a buffer built from SIZE×SIZE×4 always matches its own dimensions
     Icon::from_rgba(rgba, SIZE, SIZE).expect("el ícono generado en memoria siempre tiene dimensiones válidas")

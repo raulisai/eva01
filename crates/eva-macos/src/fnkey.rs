@@ -16,13 +16,22 @@
 //! second monitor watches key presses: a key pressed while `fn` is down means
 //! the `fn` was part of a shortcut, reported as [`FnKeyEvent::Combined`].
 
+#[cfg(target_os = "macos")]
 use block2::RcBlock;
+#[cfg(target_os = "macos")]
 use objc2::rc::Retained;
+#[cfg(target_os = "macos")]
 use objc2::runtime::AnyObject;
+#[cfg(target_os = "macos")]
 use objc2_app_kit::{NSEvent, NSEventMask, NSEventModifierFlags};
 use std::cell::Cell;
+#[cfg(target_os = "macos")]
 use std::ptr::NonNull;
+#[cfg(target_os = "macos")]
 use std::rc::Rc;
+
+#[cfg(windows)]
+pub use crate::windows::hold_key::FnKeyMonitor;
 
 /// The `fn` key changed state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -65,10 +74,12 @@ impl FnTracker {
 }
 
 /// A running monitor. The monitors are removed when this is dropped.
+#[cfg(target_os = "macos")]
 pub struct FnKeyMonitor {
     monitors: Vec<Retained<AnyObject>>,
 }
 
+#[cfg(target_os = "macos")]
 impl FnKeyMonitor {
     /// Starts watching. `on_event` runs on the main thread, from AppKit's
     /// event delivery, so it must be quick — send the event down a channel.
@@ -104,6 +115,7 @@ impl FnKeyMonitor {
     }
 }
 
+#[cfg(target_os = "macos")]
 impl Drop for FnKeyMonitor {
     fn drop(&mut self) {
         for monitor in &self.monitors {

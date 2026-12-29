@@ -3,7 +3,6 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
-using System.Windows.Automation;
 using System.Windows.Forms;
 
 static class Brand {
@@ -108,32 +107,5 @@ sealed class ReactionPicker:Form {
     protected override void Dispose(bool disposing){
         if(disposing){expiration.Dispose();small.Dispose();title.Dispose();}
         base.Dispose(disposing);
-    }
-}
-
-sealed partial class Tray {
-    readonly ReactionPicker reactions=new ReactionPicker();
-    void ShowReactions(bool direct){
-        if(reactions.Visible){reactions.Dismiss();return;}
-        if(holding||editing)return;
-        IntPtr window=GetForegroundWindow();
-        AutomationElement original=null;
-        if(direct){
-            try{original=SafeField();}
-            catch(Exception ex){Alert(ex.Message);return;}
-        }
-        reactions.Pick=delegate(int index,bool image){
-            try{
-                if(image){Brand.CopyImage(index);tray.ShowBalloonTip(1800,"EVA01","Imagen copiada · Ctrl + V para pegar",ToolTipIcon.Info);return;}
-                string text=ReactionPicker.Symbols[index];
-                if(!direct){CopyText(text);return;}
-                if(window==IntPtr.Zero || GetForegroundWindow()!=window || !Automation.Compare(original,SafeField()))
-                    throw new InvalidOperationException("Cambió el campo de texto. Vuelve a elegir la reacción.");
-                if(GetAsyncKeyState(17)<0||GetAsyncKeyState(18)<0||GetAsyncKeyState(91)<0||GetAsyncKeyState(92)<0)
-                    throw new InvalidOperationException("Suelta las teclas modificadoras antes de insertar.");
-                Inject(text,0);
-            }catch(Exception ex){Alert(ex.Message);}
-        };
-        reactions.Open(pill.Bounds,direct);
     }
 }

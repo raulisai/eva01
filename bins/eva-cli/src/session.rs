@@ -195,7 +195,7 @@ pub fn worker_binary_path() -> PathBuf {
 /// Another EVA01 binary in the directory this one runs from.
 pub fn sibling_binary(name: &str) -> PathBuf {
     let mut path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("eva"));
-    path.set_file_name(name);
+    path.set_file_name(format!("{name}{}", std::env::consts::EXE_SUFFIX));
     path
 }
 

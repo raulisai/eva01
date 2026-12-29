@@ -46,6 +46,31 @@ pub struct WhisperSpeechToText {
     engine: std::sync::Mutex<transcribe_rs::whisper_cpp::WhisperEngine>,
 }
 
+/// Whisper is not built into the Windows version: loading one says so.
+#[cfg(windows)]
+#[derive(Debug)]
+pub struct WhisperSpeechToText(std::convert::Infallible);
+
+#[cfg(windows)]
+impl WhisperSpeechToText {
+    /// Never works on Windows.
+    ///
+    /// # Errors
+    /// Always [`TranscribeError::ModelLoadFailed`].
+    pub fn load(_model_path: &Path) -> Result<Self, TranscribeError> {
+        Err(TranscribeError::ModelLoadFailed(
+            "los modelos Whisper solo funcionan en Mac; en Windows instala Canary desde el panel".to_string(),
+        ))
+    }
+}
+
+#[cfg(windows)]
+impl SpeechToText for WhisperSpeechToText {
+    fn transcribe(&self, _samples: &[f32]) -> Result<Transcript, TranscribeError> {
+        match self.0 {}
+    }
+}
+
 #[cfg(not(windows))]
 impl WhisperSpeechToText {
     /// Loads a GGUF Whisper model from `model_path`.

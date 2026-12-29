@@ -95,10 +95,19 @@ async fn collect(smoke: bool) -> Vec<Check> {
     let mut checks = Vec::new();
 
     checks.push(system());
-    checks.push(apple_intelligence());
+    checks.push(if cfg!(windows) { local_model(&loaded.config) } else { apple_intelligence() });
     checks.push(config_file(&loaded));
     checks.extend(stt_model(&loaded.config, &support));
-    checks.push(microphone(eva_audio::MicrophoneSource::default_input()));
+    checks.push(if cfg!(windows) && microphone_blocked() {
+        Check::fail(
+            "Micrófono",
+            "Windows no deja que las aplicaciones de escritorio lo usen",
+            "Configuración → Privacidad y seguridad → Micrófono → activa el acceso de las aplicaciones de escritorio",
+        )
+        .with_action("open_microphone")
+    } else {
+        microphone(eva_audio::MicrophoneSource::default_input())
+    });
     checks.push(fn_key(&loaded.config));
     checks.push(git(&loaded.config));
     checks.push(mcp_binary());
@@ -126,7 +135,7 @@ pub async fn run(smoke: bool, json: bool) -> i32 {
     for check in &checks {
         println!("{}", check.render());
     }
-    println!("\nRegistros: ~/Library/Logs/EVA01 · datos y modelos: {}", support_dir().display());
+    println!("\nRegistros: {} · datos y modelos: {}", eva_config::logs_dir().display(), support_dir().display());
     println!("{}", summary(failed, warned));
     i32::from(failed > 0)
 }
@@ -145,7 +154,69 @@ fn command_output(program: &str, args: &[&str]) -> Option<String> {
     output.status.success().then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
+/// The build number in what `ver` prints ("Microsoft Windows [Versión
+/// 10.0.26200.1]"): Windows 11 still calls itself 10.0.
+fn windows_build(ver: &str) -> Option<u32> {
+    ver.split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .find(|part| part.contains('.'))?
+        .split('.')
+        .nth(2)?
+        .parse()
+        .ok()
+}
+
+fn windows() -> Check {
+    let build = command_output("cmd", &["/d", "/c", "ver"]).and_then(|ver| windows_build(&ver)).unwrap_or(0);
+    let detail =
+        format!("Windows {} (compilación {build}, {})", if build >= 22_000 { 11 } else { 10 }, std::env::consts::ARCH);
+    if build >= 17_763 {
+        Check::ok("Sistema", detail)
+    } else {
+        Check::warn("Sistema", detail, "EVA01 está hecho para Windows 10 (1809) o más reciente")
+    }
+}
+
+/// What does on Windows the part of Apple Intelligence: the local model that
+/// polishes dictations, edits the selection and answers.
+fn local_model(config: &Config) -> Check {
+    const NAME: &str = "Modelo local";
+    let model = &config.resolver.model;
+    let Some(resolver) = eva_text::AppResolver::new(&config.resolver.base_url, model) else {
+        return Check::warn(
+            NAME,
+            "la dirección de [resolver] no es de este equipo: se ignora",
+            "usa http://127.0.0.1:11434/v1",
+        );
+    };
+    match resolver.installed_models() {
+        None => Check::warn(
+            NAME,
+            "Ollama no responde: los dictados se formatean solo con reglas, y no hay edición por voz ni respuestas",
+            format!("abre Ollama (ollama.com) y, si es la primera vez: ollama pull {model}"),
+        ),
+        Some(list) if list.iter().any(|m| m.name == *model) => Check::ok(
+            NAME,
+            format!("{model} en Ollama: pule los dictados, edita la selección y responde, en el equipo"),
+        ),
+        Some(_) => {
+            Check::warn(NAME, format!("Ollama está abierto, pero no tiene {model}"), format!("ollama pull {model}"))
+        }
+    }
+}
+
+/// Whether Windows lets programs like this one use the microphone.
+fn microphone_blocked() -> bool {
+    const CONSENT: &str =
+        r"HKCU\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\microphone";
+    [CONSENT.to_string(), format!(r"{CONSENT}\NonPackaged")]
+        .iter()
+        .any(|key| command_output("reg", &["query", key, "/v", "Value"]).is_some_and(|value| value.contains("Deny")))
+}
+
 fn system() -> Check {
+    if cfg!(windows) {
+        return windows();
+    }
     let version = command_output("sw_vers", &["-productVersion"]).unwrap_or_else(|| "desconocida".to_string());
     let arch = std::env::consts::ARCH;
     let major: u32 = version.split('.').next().and_then(|m| m.parse().ok()).unwrap_or(0);
@@ -233,7 +304,8 @@ fn stt_model(config: &Config, support: &std::path::Path) -> Vec<Check> {
                         "el modelo pequeño pierde la ñ («mañana» sale «ma ana») y falla más con el español real; \
                          instala el recomendado: {install_hint}"
                     ),
-                )]
+                )
+                .with_action("install_model")]
             }
         }
         models::ModelChoice::Whisper(path) => vec![Check::warn(
@@ -251,7 +323,15 @@ fn stt_model(config: &Config, support: &std::path::Path) -> Vec<Check> {
 /// The default input device. It is only described, never opened: the check
 /// must not ask for the microphone permission on its own.
 fn microphone(input: Result<eva_audio::InputInfo, eva_audio::AudioError>) -> Check {
+    let sound = if cfg!(windows) {
+        "Configuración → Sistema → Sonido → Entrada"
+    } else {
+        "Ajustes del Sistema → Sonido → Entrada"
+    };
     match input {
+        Ok(info) if cfg!(windows) => {
+            Check::ok("Micrófono", format!("{} ({} Hz, {} canal(es))", info.name, info.sample_rate, info.channels))
+        }
         Ok(info) => Check::ok(
             "Micrófono",
             format!(
@@ -261,16 +341,19 @@ fn microphone(input: Result<eva_audio::InputInfo, eva_audio::AudioError>) -> Che
         ),
         Err(eva_audio::AudioError::NoInputDevice) => Check::fail(
             "Micrófono",
-            "macOS no ve ningún micrófono",
-            "conecta uno o elige la entrada en Ajustes del Sistema → Sonido → Entrada",
+            "el sistema no ve ningún micrófono",
+            format!("conecta uno o elige la entrada en {sound}"),
         ),
-        Err(e) => Check::warn("Micrófono", e.to_string(), "revisa Ajustes del Sistema → Sonido → Entrada"),
+        Err(e) => Check::warn("Micrófono", e.to_string(), format!("revisa {sound}")),
     }
 }
 
 fn fn_key(config: &Config) -> Check {
-    if !matches!(config.hotkey.dictation.trim().to_lowercase().as_str(), "fn" | "globe" | "🌐") {
+    if !eva_config::is_hold_key(&config.hotkey.dictation) {
         return Check::ok("Tecla de dictado", format!("{} (combinación)", config.hotkey.dictation));
+    }
+    if cfg!(windows) {
+        return Check::ok("Tecla de dictado", "Ctrl derecho (mantenida)");
     }
     // 0 = "No hacer nada", 1 = cambiar de fuente de entrada, 2 = emojis, 3 = dictado.
     match command_output("defaults", &["read", "com.apple.HIToolbox", "AppleFnUsageType"]).as_deref() {
@@ -290,7 +373,7 @@ fn git(config: &Config) -> Check {
         None if config.agents.worktree => Check::warn(
             "git",
             "no está instalado",
-            "sin git las tareas de agente corren directamente en tu proyecto (xcode-select --install)",
+            "sin git las tareas de agente corren directamente en tu proyecto (instálalo desde git-scm.com)",
         ),
         None => Check::ok("git", "no está instalado, y agents.worktree está apagado"),
     }
@@ -307,7 +390,7 @@ fn mcp_binary() -> Check {
         Check::warn(
             "Herramientas MCP",
             format!("no encuentro eva-mcp junto a eva ({})", path.display()),
-            "los agentes correrán sin las herramientas de EVA; usa el `eva` de dentro de EVA01.app o `cargo build --workspace`",
+            "los agentes correrán sin las herramientas de EVA; usa el `eva` instalado con EVA01 o `cargo build --workspace`",
         )
     }
 }
@@ -551,7 +634,10 @@ async fn worker() -> Vec<Check> {
         return vec![Check::fail(
             "eva-worker",
             "no arrancó o no respondió",
-            "mira ~/Library/Logs/EVA01/eva-worker.log; si el binario falta: cargo build --workspace",
+            format!(
+                "mira {}; si el binario falta: cargo build --workspace",
+                eva_config::logs_dir().join("eva-worker.log").display()
+            ),
         )];
     };
 
@@ -579,7 +665,9 @@ async fn worker() -> Vec<Check> {
         "Proyectos conocidos",
         format!("{} repositorio(s) en agents.project_roots", report.project_count),
     ));
-    if !report.formatter.starts_with("apple_intelligence") {
+    if cfg!(windows) {
+        checks.push(Check::ok("Formateador en uso", report.formatter.clone()));
+    } else if !report.formatter.starts_with("apple_intelligence") {
         checks.push(Check::warn("Formateador en uso", report.formatter.clone(), "ver «Apple Intelligence» arriba"));
     }
     checks
@@ -589,6 +677,13 @@ async fn worker() -> Vec<Check> {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // tests are exempt from the workspace error-handling rule, see docs/ENGINEERING.md #2
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_windows_build_is_read_in_any_language() {
+        assert_eq!(windows_build("Microsoft Windows [Versi\u{fffd}n 10.0.26200.1234]"), Some(26_200));
+        assert_eq!(windows_build("Microsoft Windows [Version 10.0.19045.3]"), Some(19_045));
+        assert_eq!(windows_build("nada"), None);
+    }
 
     #[test]
     fn the_microphone_check_names_the_device_or_says_there_is_none() {

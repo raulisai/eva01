@@ -90,7 +90,7 @@ impl AppResolver {
             "temperature": 0,
             "max_tokens": 24,
             "messages": [
-                {"role": "system", "content": INSTRUCTIONS},
+                {"role": "system", "content": crate::system::for_this_system(INSTRUCTIONS)},
                 {"role": "user", "content": format!("Se oyó: «{heard}»\nApps: {}", apps.join(", "))},
             ],
         });

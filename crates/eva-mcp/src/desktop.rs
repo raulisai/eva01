@@ -98,8 +98,7 @@ pub trait Desktop: Send + Sync {
 }
 
 /// The real, production [`Desktop`]: `eva-macos` for app/window/paste
-/// control, `notify-rust` for notifications, and the system `say` command
-/// for speech, with the voice of the config (`feedback.voice`) — by default
+/// control and notifications, and the system's own speech (`say` on macOS), with the voice of the config (`feedback.voice`) — by default
 /// `"auto"`, the most natural Spanish voice installed
 /// (`eva_macos::voices::resolve`), so downloading a Premium voice is all it
 /// takes to sound like a person instead of the compact Mónica or Paulina.
@@ -118,6 +117,14 @@ impl SystemDesktop {
             quiet: eva_macos::duck::MediaDucker::for_this_mac(state_file),
         }
     }
+}
+
+/// macOS's own speech command.
+#[cfg(target_os = "macos")]
+fn say(voice: &str, text: &str) -> std::process::Command {
+    let mut command = std::process::Command::new("say");
+    command.arg("-v").arg(voice).arg("--").arg(text);
+    command
 }
 
 impl Default for SystemDesktop {
@@ -170,25 +177,25 @@ impl Desktop for SystemDesktop {
     fn speak(&self, text: &str) -> Result<(), DesktopError> {
         // Fire-and-forget: speaking should not block the MCP tool call for
         // the duration of the speech.
-        std::process::Command::new("say")
-            .arg("-v")
-            .arg(&self.voice)
-            .arg("--")
-            .arg(text)
-            .spawn()
-            .map(|_child| ())
-            .map_err(DesktopError::from)
+        #[cfg(target_os = "macos")]
+        return say(&self.voice, text).spawn().map(|_child| ()).map_err(DesktopError::from);
+        #[cfg(windows)]
+        {
+            let (text, voice) = (text.to_string(), self.voice.clone());
+            std::thread::spawn(move || {
+                if let Err(e) = eva_macos::speech::speak_and_wait(&text, &voice) {
+                    tracing::warn!("{e}");
+                }
+            });
+            Ok(())
+        }
     }
 
     fn speak_and_wait(&self, text: &str) -> Result<(), DesktopError> {
-        std::process::Command::new("say")
-            .arg("-v")
-            .arg(&self.voice)
-            .arg("--")
-            .arg(text)
-            .status()
-            .map(|_status| ())
-            .map_err(DesktopError::from)
+        #[cfg(target_os = "macos")]
+        return say(&self.voice, text).status().map(|_status| ()).map_err(DesktopError::from);
+        #[cfg(windows)]
+        return eva_macos::speech::speak_and_wait(text, &self.voice).map_err(DesktopError::from);
     }
 
     fn selected_text(&self) -> Result<Option<String>, DesktopError> {

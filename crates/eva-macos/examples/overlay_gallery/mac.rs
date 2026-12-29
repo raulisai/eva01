@@ -7,7 +7,7 @@ use objc2::MainThreadMarker;
 use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
 use objc2_foundation::{NSDate, NSRunLoop};
 
-fn main() {
+pub fn main() {
     let out = std::path::PathBuf::from(std::env::args().nth(1).unwrap_or_else(|| ".".to_string()));
     std::fs::create_dir_all(&out).expect("output directory");
     let mtm = MainThreadMarker::new().expect("runs on the main thread");

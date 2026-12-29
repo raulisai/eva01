@@ -151,26 +151,10 @@ mod tests {
     use crate::testkit::Rig;
     use eva_ipc::{ShellToWorker, WorkerToShell};
     use eva_mcp::desktop::mock::Call;
-    use serde_json::json;
-    use std::io::{Read, Write};
-    use std::net::TcpListener;
 
     /// A model on localhost that answers every request with `content`.
     fn model_saying(content: &'static str) -> String {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/v1", listener.local_addr().unwrap());
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { return };
-                let mut buffer = [0u8; 16384];
-                let _ = stream.read(&mut buffer);
-                let payload = json!({"choices": [{"message": {"content": content}}]}).to_string();
-                let _ = stream.write_all(
-                    format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}", payload.len()).as_bytes(),
-                );
-            }
-        });
-        url
+        crate::testkit::model_server(serde_json::json!({"choices": [{"message": {"content": content}}]}))
     }
 
     fn rig_with_model(content: &'static str, confirm: bool) -> Rig {

@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// Places outside the home folder that are never a project (temp folders).
-const SYSTEM_PREFIXES: &[&str] = &["/private/", "/tmp/", "/var/"];
+const SYSTEM_PREFIXES: &[&str] = &["/private/", "/tmp/", "/var/", "C:/Windows/", "C:/Program Files"];
 
 /// Paths that are never a project: what the agents and this app create for
 /// themselves.
@@ -26,6 +26,7 @@ const NOISE: &[&str] = &[
     "eva-doctor",
     "/scratch",
     "/node_modules/",
+    "/AppData/",
 ];
 
 /// Every place an agent worked in that looks like a project, each with when
@@ -67,8 +68,13 @@ fn recent_projects_at(home: &Path) -> Vec<(PathBuf, Option<SystemTime>)> {
 /// [`NOISE`] places, or otherwise not worth listing. A git worktree becomes
 /// its repository.
 fn normalize(path: &Path, home: &Path) -> Option<PathBuf> {
-    let text = path.to_string_lossy();
-    if NOISE.iter().any(|n| text.contains(n))
+    let text = path.to_string_lossy().replace('\\', "/");
+    // Rules apply to what is inside the home folder, not to where that is: a
+    // test's home lives in a temp folder.
+    let inside = path
+        .strip_prefix(home)
+        .map_or_else(|_| text.clone(), |p| format!("/{}", p.to_string_lossy().replace('\\', "/")));
+    if NOISE.iter().any(|n| inside.contains(n))
         || (!path.starts_with(home) && SYSTEM_PREFIXES.iter().any(|p| text.starts_with(p)))
     {
         return None;

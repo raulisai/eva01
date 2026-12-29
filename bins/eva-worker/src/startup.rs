@@ -51,6 +51,8 @@ pub async fn build() -> Result<Started, Box<dyn std::error::Error>> {
         Err(e) => tracing::warn!("no se pudo revisar las tareas interrumpidas: {e}"),
     }
 
+    #[cfg(windows)]
+    crate::previous::import(&store, &support, config.history.save_transcripts);
     match store.prune_transcripts(config.history.keep_days) {
         Ok(0) => {}
         Ok(count) => {
@@ -156,7 +158,7 @@ fn warm_up_formatter(formatter: &Arc<dyn Formatter>) {
 /// packaged `EVA01.app/Contents/MacOS/`.
 fn eva_mcp_binary() -> Option<PathBuf> {
     let mut path = std::env::current_exe().ok()?;
-    path.set_file_name("eva-mcp");
+    path.set_file_name(format!("eva-mcp{}", std::env::consts::EXE_SUFFIX));
     path.is_file().then_some(path)
 }
 
@@ -173,6 +175,7 @@ fn load_formatter(config: &Config) -> (Arc<dyn Formatter>, String) {
             tracing::info!("formateador: Apple Intelligence (Foundation Models on-device)");
             (Arc::new(formatter), "apple_intelligence".to_string())
         }
+        None if cfg!(windows) => rules_and_local_model(config),
         None => {
             tracing::warn!(
                 "formateador: Apple Intelligence no disponible en este equipo, usando reglas únicamente \
@@ -204,6 +207,24 @@ fn load_formatter(config: &Config) -> (Arc<dyn Formatter>, String) {
     );
     name = format!("{name} + remoto ({})", remote.use_for.join(", "));
     (Arc::new(eva_text::RemoteAssisted::new(local, client)), name)
+}
+
+/// What Windows has in place of Apple Intelligence: the rules for every
+/// dictation (which the same local model then polishes, `dictation.polish`),
+/// and the local model of `[resolver]` for rewriting the selection. Nothing
+/// leaves the machine: only an address of its own is accepted.
+fn rules_and_local_model(config: &Config) -> (Arc<dyn Formatter>, String) {
+    let rules: Arc<dyn Formatter> = Arc::new(eva_text::RuleOnlyFormatter);
+    let resolver = &config.resolver;
+    if !resolver.enabled || !eva_text::is_local_url(&resolver.base_url) {
+        tracing::info!("formateador: reglas (sin modelo local para editar)");
+        return (rules, "reglas".to_string());
+    }
+    tracing::info!(model = %resolver.model, "formateador: reglas, y el modelo local para editar");
+    let editor =
+        eva_text::OpenAiCompatibleFormatter::new(&resolver.base_url, "ollama", &resolver.model, &["edit".to_string()])
+            .with_timeout(std::time::Duration::from_secs(90)); // the first use loads the model
+    (Arc::new(eva_text::RemoteAssisted::new(rules, editor)), format!("reglas + {} para editar", resolver.model))
 }
 
 fn load_audio(config: &Config, support: &Path, wake_word: &str) -> Option<AudioContext> {

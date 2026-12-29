@@ -17,9 +17,7 @@ regex = "1"
 toml = "0.8"
 base64 = "0.22"
 dirs = "5"
-
-[target.'cfg(unix)'.dependencies]
-libc = "0.2"
+eva-process = { workspace = true }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["test-util", "rt", "macros"] }

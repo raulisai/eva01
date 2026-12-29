@@ -157,7 +157,8 @@ pub fn start_listening(ctx: &Arc<WorkerContext>, request_id: Uuid) {
             if !still_recording(&job_ctx, request_id) {
                 return; // the key, a cancel or a failure ended it
             }
-            #[allow(clippy::unwrap_used)] // only poisoned if the capture callback panicked, forbidden by workspace policy
+            #[allow(clippy::unwrap_used)]
+            // only poisoned if the capture callback panicked, forbidden by workspace policy
             let heard = eva_audio::segment::endpoint(&buffer.lock().unwrap());
             let waited = started.elapsed();
             match heard {

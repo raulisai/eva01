@@ -236,7 +236,9 @@ mod tests {
         ] {
             assert!(is_goodbye(said, "Eva"), "{said}");
         }
-        for said in ["gracias por abrir YouTube y ahora busca anime", "abre Spotify", "hola", "perfecto", "listo abre Spotify"] {
+        for said in
+            ["gracias por abrir YouTube y ahora busca anime", "abre Spotify", "hola", "perfecto", "listo abre Spotify"]
+        {
             assert!(!is_goodbye(said, "Eva"), "{said}");
         }
     }

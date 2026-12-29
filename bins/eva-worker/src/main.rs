@@ -17,6 +17,8 @@ mod harvest;
 mod housekeeping;
 mod orphans;
 mod plan;
+#[cfg(windows)]
+mod previous;
 mod reconnect;
 mod recording;
 mod rpc;
@@ -138,11 +140,11 @@ async fn write_events(mut events: UnboundedReceiver<WorkerToShell>, mut stop: on
     }
 }
 
-/// Sets up `tracing`, writing to `~/Library/Logs/EVA01/eva-worker.log`
+/// Sets up `tracing`, writing to `eva-worker.log` in [`eva_config::logs_dir`]
 /// (`docs/PLAN.md` §3.4) — never stdout, which is reserved for the
 /// [`WorkerToShell`] JSON-line protocol.
 fn init_logging() {
-    let log_dir = dirs::home_dir().map(|h| h.join("Library/Logs/EVA01")).unwrap_or_else(std::env::temp_dir);
+    let log_dir = eva_config::logs_dir();
     let _ = std::fs::create_dir_all(&log_dir);
     let file_appender = tracing_appender::rolling::daily(&log_dir, "eva-worker.log");
     let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);

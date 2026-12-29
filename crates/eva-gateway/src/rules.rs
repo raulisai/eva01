@@ -8,12 +8,28 @@ use eva_config::{ActionKind, Policy};
 
 /// Apps that must never be quit by a voice command or an agent: closing them
 /// takes the desktop, the session, or EVA itself down.
-const PROTECTED_APPS: &[&str] =
-    &["finder", "dock", "loginwindow", "systemuiserver", "windowserver", "eva01", "eva-shell"];
+const PROTECTED_APPS: &[&str] = &[
+    "finder",
+    "dock",
+    "loginwindow",
+    "systemuiserver",
+    "windowserver",
+    "eva01",
+    "eva-shell",
+    // Windows: the desktop and the taskbar are the Explorer.
+    "explorer",
+    "file explorer",
+    "windows explorer",
+    "explorador",
+    "explorador de archivos",
+    "explorador de windows",
+    "dwm",
+    "winlogon",
+];
 
 /// URL schemes safe to open without asking. `macappstore` only opens the App
 /// Store on a search: what "abre X → no está instalada" offers.
-const SAFE_SCHEMES: &[&str] = &["http", "https", "mailto", "macappstore"];
+const SAFE_SCHEMES: &[&str] = &["http", "https", "mailto", "macappstore", "ms-windows-store"];
 
 /// URL schemes that execute code in whatever handles them.
 const DANGEROUS_SCHEMES: &[&str] = &["javascript", "data", "vbscript"];
@@ -34,8 +50,9 @@ pub fn safety_floor(action: &Action) -> (Policy, Option<&'static str>) {
 }
 
 fn is_protected_app(name: &str) -> bool {
-    let name = name.trim().trim_end_matches(".app").to_lowercase();
-    PROTECTED_APPS.contains(&name.as_str())
+    let name = name.trim().to_lowercase();
+    let name = name.trim_end_matches(".app").trim_end_matches(".exe");
+    PROTECTED_APPS.contains(&name)
 }
 
 fn url_floor(url: &str) -> (Policy, Option<&'static str>) {
@@ -144,7 +161,17 @@ mod tests {
 
     #[test]
     fn the_desktop_and_eva_itself_cannot_be_quit() {
-        for app in ["Finder", "finder", "Dock", "loginwindow", "SystemUIServer", "EVA01", "EVA01.app"] {
+        for app in [
+            "Finder",
+            "finder",
+            "Dock",
+            "loginwindow",
+            "SystemUIServer",
+            "EVA01",
+            "EVA01.app",
+            "Explorador de archivos",
+            "explorer.exe",
+        ] {
             assert_eq!(floor(ActionKind::CloseApp, app), Policy::Block, "{app}");
         }
         assert_eq!(floor(ActionKind::CloseApp, "Spotify"), Policy::Auto);

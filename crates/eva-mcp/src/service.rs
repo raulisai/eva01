@@ -249,6 +249,9 @@ impl DesktopService for LocalService {
 
 /// The link that opens the App Store searching for the app `name`.
 pub fn app_store_search_url(name: &str) -> String {
+    if cfg!(windows) {
+        return format!("ms-windows-store://search/?query={}", percent_encode(name));
+    }
     format!(
         "macappstore://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?q={}&media=software",
         percent_encode(name)
@@ -418,7 +421,11 @@ mod tests {
     fn the_app_store_link_searches_for_the_name_encoded() {
         assert_eq!(
             app_store_search_url("Adobe Premiere Pro"),
-            "macappstore://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?q=Adobe%20Premiere%20Pro&media=software"
+            if cfg!(windows) {
+                "ms-windows-store://search/?query=Adobe%20Premiere%20Pro"
+            } else {
+                "macappstore://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?q=Adobe%20Premiere%20Pro&media=software"
+            }
         );
     }
 

@@ -123,7 +123,9 @@ impl Worktree {
 
 /// Runs `git -C dir args…`, returning trimmed stdout, or stderr on failure.
 async fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let run = Command::new("git").arg("-C").arg(dir).args(args).stdin(std::process::Stdio::null()).output();
+    let mut command = Command::new("git");
+    eva_process::hide_window(command.as_std_mut());
+    let run = command.arg("-C").arg(dir).args(args).stdin(std::process::Stdio::null()).output();
     let output = tokio::time::timeout(GIT_TIMEOUT, run)
         .await
         .map_err(|_| format!("git {} tardó más de {GIT_TIMEOUT:?}", args.join(" ")))?

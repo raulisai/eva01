@@ -75,36 +75,3 @@ static class Glass {
         }
     }
 }
-
-sealed class GlassMenu : ToolStripProfessionalRenderer {
-    public GlassMenu(){RoundedEdges=true;}
-    protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){
-        var bounds=e.ToolStrip.ClientRectangle;
-        if(bounds.Width<1 || bounds.Height<1)return;
-        using(var brush=new LinearGradientBrush(bounds,Color.FromArgb(52,70,95),Color.FromArgb(21,31,50),75f))
-            e.Graphics.FillRectangle(brush,bounds);
-    }
-    protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){
-        var b=e.ToolStrip.ClientRectangle;
-        using(var p=new Pen(Color.FromArgb(122,153,194)))e.Graphics.DrawRectangle(p,0,0,b.Width-1,b.Height-1);
-    }
-    protected override void OnRenderImageMargin(ToolStripRenderEventArgs e){}
-    protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){
-        if(!e.Item.Selected || !e.Item.Enabled)return;
-        var box=new Rectangle(4,1,e.Item.Width-8,e.Item.Height-2);
-        if(box.Height<14 || box.Width<14)return;
-        e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var path=Glass.Round(box,7))
-        using(var fill=new SolidBrush(Glass.Blue))e.Graphics.FillPath(fill,path);
-    }
-    protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){
-        e.TextColor=e.Item.Enabled?Glass.Ink:Color.FromArgb(181,210,244);
-        base.OnRenderItemText(e);
-    }
-    protected override void OnRenderArrow(ToolStripArrowRenderEventArgs e){
-        e.ArrowColor=Glass.Ink;base.OnRenderArrow(e);
-    }
-    protected override void OnRenderSeparator(ToolStripSeparatorRenderEventArgs e){
-        using(var pen=new Pen(Color.FromArgb(76,96,124)))e.Graphics.DrawLine(pen,10,3,e.Item.Width-10,3);
-    }
-}

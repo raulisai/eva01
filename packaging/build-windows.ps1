@@ -1,52 +1,62 @@
+﻿# Arma EVA01 para Windows en target\EVA01-App y, con -Install, lo instala
+# en %LOCALAPPDATA%\Programs\EVA01 con su acceso en el menú Inicio.
 [CmdletBinding()]
 param(
     [switch]$InstallModel,
     [ValidateSet('canary-180m-flash','canary-1b-flash')]
     [string]$Model = 'canary-180m-flash',
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [switch]$Install,
+    [string]$Out = 'target\EVA01-App'
 )
 $ErrorActionPreference='Stop'
+
+function Assert-Success($message) { if ($LASTEXITCODE) { throw $message } }
+
 Push-Location (Split-Path $PSScriptRoot)
 try {
-    $fw = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319'
-    if (!(Test-Path "$fw\csc.exe")) { throw 'Se requiere .NET Framework 4.8 x64.' }
+    $csc = Join-Path $env:windir 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    if (!(Test-Path $csc)) { throw 'Se requiere .NET Framework 4.8 x64.' }
     if (!$SkipBuild) {
-        cargo build --release --locked -p eva-windows
-        if ($LASTEXITCODE) { throw 'Error al compilar el motor de voz.' }
+        cargo build --release --locked -p eva-shell -p eva-worker -p eva-cli -p eva-mcp
+        Assert-Success 'Error al compilar EVA01.'
     }
-    $dest = (New-Item -ItemType Directory -Force 'target\EVA01-Setup').FullName
-    $refs = @("/r:$fw\WPF\UIAutomationClient.dll", "/r:$fw\WPF\UIAutomationTypes.dll", "/r:$fw\WPF\WindowsBase.dll", '/r:System.Web.Extensions.dll','/r:System.Security.dll')
+    $dest = (New-Item -ItemType Directory -Force $Out).FullName
+
+    # La píldora: WinForms, con el compilador que trae Windows.
     $art = 'bins\eva-windows\Assets'
     $assets = @("/win32icon:$art\EVA01.ico")
-    foreach ($name in 'EVA01.ico','Recording.ico','Busy.ico','Reactions.png') {
-        $assets += "/resource:$art\$name,$name"
-    }
-    Copy-Item "$art\EVA01.ico" -Destination $dest -Force
-    & "$fw\csc.exe" /nologo /target:winexe /main:Tray /platform:x64 /codepage:65001 /optimize+ "/out:$dest\EVA01.exe" @refs @assets bins\eva-windows\*.cs
-    if ($LASTEXITCODE) { throw 'Error al compilar la bandeja.' }
-    & "$fw\csc.exe" /nologo /target:exe /main:Mcp /platform:x64 /codepage:65001 /optimize+ "/out:$dest\eva-mcp.exe" @refs @assets bins\eva-windows\*.cs
-    if ($LASTEXITCODE) { throw 'Error al compilar la bandeja de Windows.' }
-    Copy-Item target\release\eva-windows.exe,target\release\DirectML.dll -Destination $dest -Force
-    Copy-Item LICENSE,THIRD_PARTY_NOTICES.md -Destination $dest -Force
+    foreach ($name in 'EVA01.ico','Recording.ico','Busy.ico','Reactions.png') { $assets += "/resource:$art\$name,$name" }
+    & $csc /nologo /target:winexe /platform:x64 /codepage:65001 /optimize+ "/out:$dest\eva-island.exe" /r:System.Web.Extensions.dll @assets bins\eva-windows\*.cs
+    Assert-Success 'Error al compilar la píldora.'
+
+    Copy-Item target\release\eva-shell.exe "$dest\EVA01.exe" -Force
+    Copy-Item target\release\eva-worker.exe,target\release\eva.exe,target\release\eva-mcp.exe,target\release\DirectML.dll $dest -Force
+    Copy-Item LICENSE,THIRD_PARTY_NOTICES.md,"$art\EVA01.ico" $dest -Force
+
     if ($InstallModel) {
-        $dir = (New-Item -ItemType Directory -Force "$dest\models\$Model").FullName
-        $manifest = & "$dest\eva-windows.exe" manifest $Model | ConvertFrom-Json
-        if ($LASTEXITCODE -or !$manifest) { throw 'No se pudo leer el manifiesto.' }
-        foreach ($item in $manifest) {
-            $file = Join-Path $dir $item.name
-            if ((Test-Path $file) -and (Get-FileHash $file).Hash -eq $item.sha256) { continue }
-            $cache = Join-Path "models\$Model" $item.name
-            if ((Test-Path $cache) -and (Get-FileHash $cache).Hash -eq $item.sha256) {
-                Copy-Item $cache "$file.part" -Force
-            } else {
-                & "$env:windir\System32\curl.exe" --proto '=https' --proto-redir '=https' -fSL --retry 3 -o "$file.part" $item.url
-                if ($LASTEXITCODE) { throw "Descarga fallida: $file" }
-            }
-            if ((Get-FileHash "$file.part").Hash -ne $item.sha256) { throw "SHA-256 incorrecto: $file" }
-            Move-Item -LiteralPath "$file.part" -Destination $file -Force
-        }
+        # Junto al programa: EVA01 lo encuentra ahí si no hay otro en la carpeta de datos.
+        $env:EVA_SUPPORT_DIR = $dest
+        try { & "$dest\eva.exe" model install $Model } finally { Remove-Item Env:EVA_SUPPORT_DIR }
+        Assert-Success 'No se pudo instalar el modelo de voz.'
     }
-    Write-Host "Paquete: $dest\EVA01.exe"
+    Write-Host "Paquete: $dest"
+
+    if ($Install) {
+        $home01 = Join-Path $env:LOCALAPPDATA 'Programs\EVA01'
+        $running = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith("$home01\", 'OrdinalIgnoreCase') }
+        if ($running) { throw 'EVA01 está abierto: ciérralo desde su icono junto al reloj y repite.' }
+        New-Item -ItemType Directory -Force $home01 | Out-Null
+        Copy-Item "$dest\*" $home01 -Recurse -Force
+        # El motor de la primera versión, que ya no se usa.
+        Remove-Item "$home01\eva-windows.exe" -ErrorAction SilentlyContinue
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'EVA01.lnk'))
+        $link.TargetPath = "$home01\EVA01.exe"
+        $link.WorkingDirectory = $home01
+        $link.IconLocation = "$home01\EVA01.ico"
+        $link.Save()
+        Write-Host "Instalado en $home01"
+    }
 } finally {
     Pop-Location
 }

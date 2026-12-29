@@ -45,7 +45,14 @@ impl Answerer {
         if said.is_empty() {
             return None;
         }
-        let system = if now.is_empty() { INSTRUCTIONS.to_string() } else { format!("{INSTRUCTIONS} {now}") };
+        let system = {
+            let instructions = crate::system::for_this_system(INSTRUCTIONS);
+            if now.is_empty() {
+                instructions.into_owned()
+            } else {
+                format!("{instructions} {now}")
+            }
+        };
         let mut messages = vec![json!({"role": "system", "content": system})];
         for (user, assistant) in earlier {
             messages.push(json!({"role": "user", "content": user}));

@@ -24,7 +24,8 @@ pub enum MacosError {
     PasteboardWriteFailed,
 
     /// Synthesizing the paste keystroke (Cmd+V) failed.
-    #[error("no se pudo simular Cmd+V")]
+    #[cfg_attr(target_os = "macos", error("no se pudo simular Cmd+V"))]
+    #[cfg_attr(not(target_os = "macos"), error("Windows no dejó enviar la tecla a esa ventana"))]
     SynthesizeKeystrokeFailed,
 
     /// macOS refused to show a notification.
@@ -33,7 +34,8 @@ pub enum MacosError {
 
     /// Reading or pressing things in another app's window needs the
     /// Accessibility permission, which EVA01 does not have.
-    #[error("EVA01 necesita el permiso de Accesibilidad para manejar ventanas")]
+    #[cfg_attr(target_os = "macos", error("EVA01 necesita el permiso de Accesibilidad para manejar ventanas"))]
+    #[cfg_attr(not(target_os = "macos"), error("Windows no deja a EVA01 ver los controles de esa ventana"))]
     UiNotAllowed,
 
     /// The element was found but would not do what was asked.

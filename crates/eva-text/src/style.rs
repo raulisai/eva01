@@ -51,7 +51,10 @@ impl Style {
         if let Some((_, style)) = overrides.iter().find(|(id, _)| id.eq_ignore_ascii_case(bundle_id)) {
             return *style;
         }
-        BUILT_IN.iter().find(|(id, _)| id.eq_ignore_ascii_case(bundle_id)).map_or(Style::Default, |(_, style)| *style)
+        // Windows knows a program by its file: "slack.exe".
+        let program = bundle_id.to_lowercase();
+        let program = program.strip_suffix(".exe").unwrap_or(&program);
+        BUILT_IN.iter().find(|(id, _)| id.eq_ignore_ascii_case(program)).map_or(Style::Default, |(_, style)| *style)
     }
 }
 
@@ -65,12 +68,23 @@ const BUILT_IN: &[(&str, Style)] = &[
     ("ru.keepcoder.Telegram", Style::Casual),
     ("org.telegram.desktop", Style::Casual),
     ("com.microsoft.teams2", Style::Casual),
+    ("slack", Style::Casual),
+    ("whatsapp", Style::Casual),
+    ("whatsapp.root", Style::Casual),
+    ("discord", Style::Casual),
+    ("telegram", Style::Casual),
+    ("ms-teams", Style::Casual),
+    ("teams", Style::Casual),
     // Email and documents.
     ("com.apple.mail", Style::Formal),
     ("com.microsoft.Outlook", Style::Formal),
     ("com.readdle.smartemail-Mac", Style::Formal),
     ("com.apple.iWork.Pages", Style::Formal),
     ("com.microsoft.Word", Style::Formal),
+    ("outlook", Style::Formal),
+    ("olk", Style::Formal),
+    ("thunderbird", Style::Formal),
+    ("winword", Style::Formal),
     // Terminals.
     ("com.apple.Terminal", Style::Terminal),
     ("com.googlecode.iterm2", Style::Terminal),
@@ -79,6 +93,15 @@ const BUILT_IN: &[(&str, Style)] = &[
     ("net.kovidgoyal.kitty", Style::Terminal),
     ("com.github.wez.wezterm", Style::Terminal),
     ("io.alacritty", Style::Terminal),
+    ("windowsterminal", Style::Terminal),
+    ("cmd", Style::Terminal),
+    ("powershell", Style::Terminal),
+    ("pwsh", Style::Terminal),
+    ("conhost", Style::Terminal),
+    ("mintty", Style::Terminal),
+    ("alacritty", Style::Terminal),
+    ("wezterm-gui", Style::Terminal),
+    ("warp", Style::Terminal),
 ];
 
 #[cfg(test)]
@@ -91,6 +114,15 @@ mod tests {
         assert_eq!(Style::for_bundle_id(Some("com.tinyspeck.slackmacgap"), &[]), Style::Casual);
         assert_eq!(Style::for_bundle_id(Some("com.apple.mail"), &[]), Style::Formal);
         assert_eq!(Style::for_bundle_id(Some("com.mitchellh.ghostty"), &[]), Style::Terminal);
+    }
+
+    #[test]
+    fn windows_programs_are_known_by_their_file() {
+        assert_eq!(Style::for_bundle_id(Some("slack.exe"), &[]), Style::Casual);
+        assert_eq!(Style::for_bundle_id(Some("OUTLOOK.EXE"), &[]), Style::Formal);
+        assert_eq!(Style::for_bundle_id(Some("WindowsTerminal.exe"), &[]), Style::Terminal);
+        let overrides = vec![("slack.exe".to_string(), Style::Formal)];
+        assert_eq!(Style::for_bundle_id(Some("Slack.exe"), &overrides), Style::Formal);
     }
 
     #[test]

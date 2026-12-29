@@ -28,6 +28,13 @@ const PREFERRED_APPS: &[&str] = &[
     "Calendar",
     "Messages",
     "Finder",
+    "Microsoft Edge",
+    "Bloc de notas",
+    "Notepad",
+    "Calculadora",
+    "Calculator",
+    "Configuración",
+    "Settings",
 ];
 /// How many "abre `<app>`" commands are asked for.
 const APPS_ASKED: usize = 5;

@@ -10,18 +10,33 @@
 //! has thousands of nodes, so the walk has a budget: it looks at the window in
 //! front, breadth first, for at most [`MAX_NODES`] elements or [`MAX_TIME`].
 
+#[cfg(target_os = "macos")]
 use crate::ax::{attribute, set_timeout, string_attribute};
+#[cfg(target_os = "macos")]
 use crate::error::MacosError;
 use eva_text::fold_diacritics;
+#[cfg(target_os = "macos")]
 use objc2_application_services::AXUIElement;
+#[cfg(target_os = "macos")]
 use objc2_core_foundation::{CFArray, CFBoolean, CFRetained, CFString, CFType};
+#[cfg(target_os = "macos")]
 use std::collections::VecDeque;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(target_os = "macos")]
+use std::time::Instant;
+
+#[cfg(windows)]
+pub use crate::windows::uia::{find, focus, press};
+
+#[cfg(target_os = "macos")]
+type Element = CFRetained<AXUIElement>;
+#[cfg(windows)]
+type Element = windows::Win32::UI::Accessibility::IUIAutomationElement;
 
 /// The most elements looked at in one search.
-const MAX_NODES: usize = 6_000;
+pub(crate) const MAX_NODES: usize = 6_000;
 /// The longest a search looks.
-const MAX_TIME: Duration = Duration::from_millis(2_500);
+pub(crate) const MAX_TIME: Duration = Duration::from_millis(2_500);
 
 /// What kind of thing is being looked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -55,11 +70,12 @@ const PRESSABLE_ROLES: &[&str] = &[
 const FIELD_ROLES: &[&str] = &["AXTextField", "AXTextArea", "AXSearchField", "AXComboBox"];
 
 /// The attributes an element may carry its label in, most telling first.
+#[cfg(target_os = "macos")]
 const LABEL_ATTRIBUTES: &[&str] = &["AXTitle", "AXDescription", "AXPlaceholderValue", "AXValue", "AXHelp"];
 
 /// What was found.
 pub struct Target {
-    element: CFRetained<AXUIElement>,
+    pub(crate) element: Element,
     /// Its role ("AXButton").
     pub role: String,
     /// The label it matched by.
@@ -67,7 +83,7 @@ pub struct Target {
 }
 
 /// `text` as words: no accents, lowercase, split on anything not a letter or digit.
-fn words(text: &str) -> Vec<String> {
+pub(crate) fn words(text: &str) -> Vec<String> {
     fold_diacritics(text)
         .to_lowercase()
         .split(|c: char| !c.is_alphanumeric())
@@ -79,7 +95,7 @@ fn words(text: &str) -> Vec<String> {
 /// How well `label` answers to what was asked for (`wanted`, already split
 /// into words): the whole label, its beginning, all the words or nothing.
 /// Higher is better; a shorter label beats a longer one on equal terms.
-fn score(wanted: &[String], label: &str) -> Option<u32> {
+pub(crate) fn score(wanted: &[String], label: &str) -> Option<u32> {
     let label_words = words(label);
     if wanted.is_empty() || label_words.is_empty() {
         return None;
@@ -100,7 +116,7 @@ fn score(wanted: &[String], label: &str) -> Option<u32> {
 }
 
 /// Whether an element of `role` (or `subrole`) is what `want` asks for.
-fn role_fits(want: Want, role: &str, subrole: Option<&str>) -> bool {
+pub(crate) fn role_fits(want: Want, role: &str, subrole: Option<&str>) -> bool {
     match want {
         Want::Pressable => PRESSABLE_ROLES.contains(&role),
         Want::Field => FIELD_ROLES.contains(&role) || subrole == Some("AXSearchField"),
@@ -112,6 +128,7 @@ fn role_fits(want: Want, role: &str, subrole: Option<&str>) -> bool {
 ///
 /// # Errors
 /// [`MacosError::UiNotAllowed`] without the Accessibility permission.
+#[cfg(target_os = "macos")]
 pub fn find(pid: i32, labels: &[&str], want: Want) -> Result<Option<Target>, MacosError> {
     if !crate::is_accessibility_trusted() {
         return Err(MacosError::UiNotAllowed);
@@ -159,6 +176,7 @@ pub fn find(pid: i32, labels: &[&str], want: Want) -> Result<Option<Target>, Mac
 }
 
 /// The window in front of `app`: its focused one, else its main one.
+#[cfg(target_os = "macos")]
 fn front_window(app: &AXUIElement) -> Option<CFRetained<AXUIElement>> {
     ["AXFocusedWindow", "AXMainWindow"].iter().find_map(|name| {
         let window: CFRetained<CFType> = attribute(app, name)?;
@@ -170,6 +188,7 @@ fn front_window(app: &AXUIElement) -> Option<CFRetained<AXUIElement>> {
 ///
 /// # Errors
 /// [`MacosError::UiActionFailed`] if the element does not take the press.
+#[cfg(target_os = "macos")]
 pub fn press(target: &Target) -> Result<(), MacosError> {
     // SAFETY: a plain call on a valid element with a constant action name.
     let error = unsafe { target.element.perform_action(&CFString::from_str("AXPress")) };
@@ -184,6 +203,7 @@ pub fn press(target: &Target) -> Result<(), MacosError> {
 ///
 /// # Errors
 /// [`MacosError::UiActionFailed`] if the element does not take focus.
+#[cfg(target_os = "macos")]
 pub fn focus(target: &Target) -> Result<(), MacosError> {
     // SAFETY: `kCFBooleanTrue` is a valid `CFType` for this attribute.
     let error = unsafe { target.element.set_attribute_value(&CFString::from_str("AXFocused"), CFBoolean::new(true)) };

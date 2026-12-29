@@ -9,13 +9,13 @@
 //! [`Origin::Agent`](eva_config::Origin::Agent).
 
 use crate::service::{DesktopService, Outcome, ServiceError};
+use crate::transport::{connect, Listener, Stream};
 use async_trait::async_trait;
 use eva_ipc::rpc::{DesktopCall, DesktopOp, DesktopReply, ProjectEntry, WindowInfo};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
-use tokio::net::{UnixListener, UnixStream};
 
 /// How long a call may take end to end. A confirmation waits on a human, so
 /// this is generous — the worker's own confirmation timeout (30s by default)
@@ -42,7 +42,7 @@ impl RemoteService {
         let unreachable = |e: &dyn std::fmt::Display| ServiceError::Failed(format!("no se pudo hablar con EVA: {e}"));
 
         let exchange = async {
-            let stream = UnixStream::connect(&self.socket).await.map_err(|e| unreachable(&e))?;
+            let stream = connect(&self.socket).await.map_err(|e| unreachable(&e))?;
             let (read, mut write) = stream.into_split();
 
             let line = eva_ipc::encode_line(&DesktopCall { token: self.token.clone(), op })
@@ -143,11 +143,11 @@ impl DesktopService for RemoteService {
 /// Serves gateway requests on `listener` until it is dropped: one task per
 /// connection, one request per line, each answered with one reply line.
 /// Requests whose token is wrong are refused and the connection closed.
-pub async fn serve(listener: UnixListener, token: String, service: Arc<dyn DesktopService>) {
+pub async fn serve(listener: Listener, token: String, service: Arc<dyn DesktopService>) {
     let token: Arc<str> = Arc::from(token);
     loop {
         match listener.accept().await {
-            Ok((stream, _addr)) => {
+            Ok(stream) => {
                 let (token, service) = (Arc::clone(&token), Arc::clone(&service));
                 tokio::spawn(async move { handle_connection(stream, &token, service.as_ref()).await });
             }
@@ -159,7 +159,7 @@ pub async fn serve(listener: UnixListener, token: String, service: Arc<dyn Deskt
     }
 }
 
-async fn handle_connection(stream: UnixStream, token: &str, service: &dyn DesktopService) {
+async fn handle_connection(stream: Stream, token: &str, service: &dyn DesktopService) {
     let (read, mut write) = stream.into_split();
     let mut lines = BufReader::new(read).lines();
 
@@ -179,7 +179,7 @@ async fn handle_connection(stream: UnixStream, token: &str, service: &dyn Deskto
     }
 }
 
-async fn write_reply(write: &mut tokio::net::unix::OwnedWriteHalf, reply: &DesktopReply) -> std::io::Result<()> {
+async fn write_reply<W: tokio::io::AsyncWrite + Unpin>(write: &mut W, reply: &DesktopReply) -> std::io::Result<()> {
     let line = eva_ipc::encode_line(reply).map_err(std::io::Error::other)?;
     write.write_all(line.as_bytes()).await?;
     write.flush().await
@@ -266,7 +266,7 @@ mod tests {
     async fn start(confirmer: Scripted, desktop: MockDesktop) -> Server {
         let dir = tempfile::tempdir().expect("tempdir");
         let socket = dir.path().join("gateway.sock");
-        let listener = UnixListener::bind(&socket).expect("bind");
+        let listener = Listener::bind(&socket).expect("bind");
 
         let desktop = Arc::new(desktop);
         let confirmer = Arc::new(confirmer);
@@ -340,7 +340,7 @@ mod tests {
     #[tokio::test]
     async fn garbage_on_the_socket_gets_an_error_reply_and_the_server_keeps_serving() {
         let server = start(Scripted::denying(), MockDesktop::new()).await;
-        let stream = UnixStream::connect(&server.socket).await.expect("connect");
+        let stream = connect(&server.socket).await.expect("connect");
         let (read, mut write) = stream.into_split();
         write.write_all(b"esto no es json\n").await.expect("write");
         let line = BufReader::new(read).lines().next_line().await.expect("read").expect("a reply");

@@ -4,16 +4,31 @@ use std::path::{Path, PathBuf};
 
 /// `~/Library/Application Support/EVA01` — the config file, the database, the
 /// models and the agents' worktrees all live under here, so uninstalling is
-/// deleting one folder.
+/// deleting one folder. `EVA_SUPPORT_DIR` puts it elsewhere, to try things
+/// without touching the real one.
 pub fn support_dir() -> PathBuf {
+    if let Some(dir) = std::env::var_os("EVA_SUPPORT_DIR").filter(|dir| !dir.is_empty()) {
+        return PathBuf::from(dir);
+    }
     dirs::data_local_dir().unwrap_or_else(std::env::temp_dir).join("EVA01")
+}
+
+/// Where the programs write what they do: `~/Library/Logs/EVA01` on macOS,
+/// `logs` in the support folder on Windows.
+pub fn logs_dir() -> PathBuf {
+    if cfg!(target_os = "macos") {
+        dirs::home_dir().map_or_else(std::env::temp_dir, |home| home.join("Library/Logs/EVA01"))
+    } else {
+        support_dir().join("logs")
+    }
 }
 
 /// Expands a leading `~` or `~/` to the home directory. Anything else is
 /// returned as-is.
 pub fn expand_home(path: &str) -> PathBuf {
     let home = dirs::home_dir();
-    match (path.strip_prefix("~/"), path == "~", home) {
+    let inside = path.strip_prefix("~/").or_else(|| path.strip_prefix("~\\").filter(|_| cfg!(windows)));
+    match (inside, path == "~", home) {
         (Some(rest), _, Some(home)) => home.join(rest),
         (None, true, Some(home)) => home,
         _ => Path::new(path).to_path_buf(),

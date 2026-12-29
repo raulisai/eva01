@@ -18,6 +18,28 @@ pub mod id {
     pub const PANEL: &str = "panel";
     /// Quit EVA.
     pub const QUIT: &str = "quit";
+    /// Open the quick reactions.
+    pub const REACTIONS: &str = "reactions";
+    /// Go to where the dictation key is chosen.
+    pub const SHORTCUT: &str = "shortcut";
+    /// Start the worker again.
+    pub const RESTART_WORKER: &str = "restart_worker";
+    /// Open the microphone page of the system's settings.
+    pub const MICROPHONE: &str = "microphone";
+    /// Open the panel at the history.
+    pub const HISTORY: &str = "history";
+    /// Copy one of the latest dictations, newest first.
+    pub const COPY: [&str; 8] = ["copy0", "copy1", "copy2", "copy3", "copy4", "copy5", "copy6", "copy7"];
+}
+
+/// What the Windows menu has besides the Mac's: there the tray is where the
+/// app is run from, with no Dock icon or menu bar to help.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Extras {
+    /// The latest dictations, one line each, newest first.
+    pub dictations: Vec<String>,
+    /// The last notification shown, in case it was missed.
+    pub notice: Option<String>,
 }
 
 /// One line of the menu, before it becomes a `tray-icon` object.
@@ -48,16 +70,44 @@ pub enum Item {
 /// The menu for `view`: the status, one **Tareas** submenu (what is running,
 /// then how the recent ones ended), and the few things done from the menu bar.
 /// Everything else — history, logs, settings, Doctor — lives in the panel.
-pub fn menu_spec(view: &TrayView) -> Vec<Item> {
+pub fn menu_spec(view: &TrayView, extras: Option<&Extras>) -> Vec<Item> {
     let mut items = vec![Item::Label(format!("EVA01 — {}", view.status)), Item::Separator];
     items.push(Item::Submenu { title: tasks_title(view), items: tasks_items(view) });
-    items.extend([
-        Item::Separator,
-        Item::Action { id: id::FLAG_BAD, text: "Esto salió mal (último dictado)".to_string(), enabled: true },
-        Item::Action { id: id::PANEL, text: "Panel".to_string(), enabled: true },
-        Item::Separator,
-        Item::Action { id: id::QUIT, text: "Salir de EVA01".to_string(), enabled: true },
-    ]);
+    let action = |id, text: &str| Item::Action { id, text: text.to_string(), enabled: true };
+    items.push(Item::Separator);
+    if let Some(extras) = extras {
+        items.push(Item::Submenu { title: "Últimos dictados · copiar".to_string(), items: dictation_items(extras) });
+        items.push(action(id::REACTIONS, "Reacciones rápidas"));
+    }
+    items.push(action(id::FLAG_BAD, "Esto salió mal (último dictado)"));
+    items.push(action(id::PANEL, "Panel"));
+    items.push(Item::Separator);
+    if let Some(extras) = extras {
+        let notice = extras.notice.as_deref().map_or_else(|| "Sin avisos".to_string(), |text| short(text, 110));
+        items.extend([
+            action(id::SHORTCUT, "Cambiar atajo…"),
+            action(id::RESTART_WORKER, "Reiniciar motor"),
+            action(id::MICROPHONE, "Permisos del micrófono"),
+            Item::Submenu { title: "Último aviso".to_string(), items: vec![Item::Label(notice)] },
+            Item::Separator,
+        ]);
+    }
+    items.push(action(id::QUIT, "Salir de EVA01"));
+    items
+}
+
+fn dictation_items(extras: &Extras) -> Vec<Item> {
+    let mut items: Vec<Item> = extras
+        .dictations
+        .iter()
+        .zip(id::COPY)
+        .map(|(text, id)| Item::Action { id, text: short(text, 60), enabled: true })
+        .collect();
+    if items.is_empty() {
+        items.push(Item::Label("Aún no hay dictados".to_string()));
+    }
+    items.push(Item::Separator);
+    items.push(Item::Action { id: id::HISTORY, text: "Ver todos…".to_string(), enabled: true });
     items
 }
 
@@ -136,22 +186,24 @@ impl Tray {
     ///
     /// # Errors
     /// The message from `tray-icon` if the system refused.
-    pub fn new(view: &TrayView) -> Result<Tray, String> {
+    pub fn new(view: &TrayView, extras: Option<&Extras>) -> Result<Tray, String> {
         let tray = TrayIconBuilder::new()
             .with_tooltip("EVA01")
             .with_icon(icons::render(view.icon))
-            .with_menu(Box::new(build_menu(&menu_spec(view))))
+            .with_menu(Box::new(build_menu(&menu_spec(view, extras))))
+            // On Windows a left click opens the panel; the menu is the right one's.
+            .with_menu_on_left_click(cfg!(not(windows)))
             .build()
             .map_err(|e| e.to_string())?;
         let mut me = Tray { tray, shown: None };
-        me.update(view);
+        me.update(view, extras);
         Ok(me)
     }
 
     /// Brings the icon, title and menu in line with `view`, touching only
     /// what changed — rebuilding a menu the user has open would close it.
-    pub fn update(&mut self, view: &TrayView) {
-        let spec = menu_spec(view);
+    pub fn update(&mut self, view: &TrayView, extras: Option<&Extras>) {
+        let spec = menu_spec(view, extras);
         let title = title_for(view);
         let (icon_changed, menu_changed, title_changed) = match &self.shown {
             None => (true, true, true),
@@ -162,6 +214,10 @@ impl Tray {
             let _ = self.tray.set_icon(Some(icons::render(view.icon)));
         }
         if menu_changed {
+            if cfg!(windows) {
+                // There is no text beside the icon there: it goes under the pointer.
+                let _ = self.tray.set_tooltip(Some(format!("EVA01 · {}", view.status)));
+            }
             self.tray.set_menu(Some(Box::new(build_menu(&spec))));
         }
         if title_changed {
@@ -173,8 +229,9 @@ impl Tray {
 
 fn make_item(item: &Item) -> Box<dyn IsMenuItem> {
     match item {
-        Item::Label(text) => Box::new(MenuItem::new(text, false, None)),
-        Item::Action { id, text, enabled } => Box::new(MenuItem::with_id(*id, text, *enabled, None)),
+        // An & marks a shortcut letter in a menu; doubled, it is just itself.
+        Item::Label(text) => Box::new(MenuItem::new(text.replace('&', "&&"), false, None)),
+        Item::Action { id, text, enabled } => Box::new(MenuItem::with_id(*id, text.replace('&', "&&"), *enabled, None)),
         Item::Separator => Box::new(PredefinedMenuItem::separator()),
         Item::Submenu { title, items } => {
             let submenu = Submenu::new(title, true);
@@ -245,20 +302,20 @@ mod tests {
 
     #[test]
     fn the_menu_always_offers_to_flag_the_last_dictation() {
-        let items = menu_spec(&view(vec![], vec![]));
+        let items = menu_spec(&view(vec![], vec![]), None);
         assert!(items.iter().any(|i| matches!(i, Item::Action { id: id::FLAG_BAD, enabled: true, .. })));
     }
 
     #[test]
     fn the_menu_starts_with_the_status_and_ends_with_quit() {
-        let items = menu_spec(&view(vec![], vec![]));
+        let items = menu_spec(&view(vec![], vec![]), None);
         assert_eq!(items[0], Item::Label("EVA01 — Listo".into()));
         assert!(matches!(items.last(), Some(Item::Action { id: id::QUIT, .. })));
     }
 
     #[test]
     fn the_menu_is_status_tasks_and_a_few_actions_with_no_logs_entry() {
-        let items = menu_spec(&view(vec![], vec![]));
+        let items = menu_spec(&view(vec![], vec![]), None);
         assert_eq!(items.iter().filter(|i| matches!(i, Item::Submenu { .. })).count(), 1);
         let texts: Vec<&str> = items
             .iter()
@@ -272,14 +329,14 @@ mod tests {
 
     #[test]
     fn cancelling_tasks_is_only_offered_when_there_is_something_to_cancel() {
-        assert_eq!(cancel_item(&menu_spec(&view(vec![], vec![]))), None);
+        assert_eq!(cancel_item(&menu_spec(&view(vec![], vec![]), None)), None);
         let running = vec![task("codex", "refactoriza", TaskState::Running, None, 5)];
-        assert_eq!(cancel_item(&menu_spec(&view(running, vec![]))), Some(true));
+        assert_eq!(cancel_item(&menu_spec(&view(running, vec![]), None)), Some(true));
     }
 
     #[test]
     fn an_idle_menu_says_so_instead_of_showing_empty_sections() {
-        let items = menu_spec(&view(vec![], vec![]));
+        let items = menu_spec(&view(vec![], vec![]), None);
         assert_eq!(labels(&items), ["En curso", "   Ninguna", "Recientes", "   Aún no hay tareas"]);
         assert!(matches!(&items[2], Item::Submenu { title, .. } if title == "Tareas"));
     }
@@ -287,7 +344,7 @@ mod tests {
     #[test]
     fn a_running_task_shows_who_what_and_for_how_long_and_the_title_counts_it() {
         let running = vec![task("claude_code", "arregla el login", TaskState::Running, None, 190)];
-        let items = menu_spec(&view(running, vec![]));
+        let items = menu_spec(&view(running, vec![]), None);
         assert!(labels(&items).contains(&"▶ Claude — arregla el login (3 min)"), "{items:?}");
         assert!(matches!(&items[2], Item::Submenu { title, .. } if title == "Tareas · ▶ 1 en curso"));
     }
@@ -299,7 +356,7 @@ mod tests {
             task("codex", "agrega tests", TaskState::Succeeded, Some("3 archivos"), 60),
             task("codex", "borra la cache", TaskState::Failed, None, 90),
         ];
-        let items = menu_spec(&view(running, recent));
+        let items = menu_spec(&view(running, recent), None);
         assert_eq!(
             labels(&items),
             [
@@ -315,7 +372,7 @@ mod tests {
     #[test]
     fn a_very_long_prompt_is_cut_to_fit_a_menu() {
         let running = vec![task("codex", &"palabra ".repeat(40), TaskState::Running, None, 1)];
-        let items = menu_spec(&view(running, vec![]));
+        let items = menu_spec(&view(running, vec![]), None);
         let line = labels(&items).into_iter().find(|l| l.starts_with('▶')).expect("the task line");
         assert!(line.chars().count() < 80, "{line}");
     }
@@ -340,5 +397,26 @@ mod tests {
     #[test]
     fn an_unknown_provider_id_is_shown_as_is() {
         assert_eq!(provider_name("gemini"), "gemini");
+    }
+
+    #[test]
+    fn the_windows_menu_adds_the_latest_dictations_and_the_upkeep_and_loses_nothing() {
+        let extras = Extras { dictations: vec!["Hola\nmundo".into(), "Otro".into()], notice: None };
+        let items = menu_spec(&view(vec![], vec![]), Some(&extras));
+        let actions: Vec<&str> = items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Action { id, .. } => Some(*id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            actions,
+            [id::REACTIONS, id::FLAG_BAD, id::PANEL, id::SHORTCUT, id::RESTART_WORKER, id::MICROPHONE, id::QUIT]
+        );
+        let latest = dictation_items(&extras);
+        assert_eq!(latest[0], Item::Action { id: "copy0", text: "Hola mundo".into(), enabled: true });
+        assert!(matches!(latest.last(), Some(Item::Action { id: id::HISTORY, .. })));
+        assert_eq!(dictation_items(&Extras::default())[0], Item::Label("Aún no hay dictados".into()));
     }
 }

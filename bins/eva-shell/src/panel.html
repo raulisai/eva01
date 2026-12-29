@@ -23,7 +23,7 @@
   [hidden] { display: none !important; }
   html, body { height: 100%; }
   body { margin: 0; background: var(--bg); color: var(--ink);
-    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif; }
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif; }
   .app { display: grid; grid-template-columns: 250px 1fr; min-height: 100%; }
   aside { background: var(--side); padding: 22px 14px; position: sticky; top: 0; height: 100vh; overflow: auto;
     display: flex; flex-direction: column; }
@@ -230,7 +230,7 @@
     <div class="brand"><span class="logo" aria-hidden="true"><i style="height:9px"></i><i style="height:18px"></i><i style="height:12px"></i><i style="height:21px"></i><i style="height:10px"></i></span>EVA01</div>
     <nav id="nav"></nav>
     <div class="spacer"></div>
-    <div class="side-note">Todo se guarda en tu Mac. Sin cupos, sin plan: esto es tu Pro.</div>
+    <div class="side-note">Todo se guarda en tu equipo. Sin cupos, sin plan: esto es tu Pro.</div>
   </aside>
   <main id="main"></main>
 </div>
@@ -238,6 +238,8 @@
 
 <script>
 'use strict';
+// What the app says of the system it runs on: { windows, pc, dictation, confirm, cancel, flag }.
+const SYS = "__SYSTEM__";
 const token = new URLSearchParams(location.search).get('t') || '';
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -280,7 +282,7 @@ const wordsOf = (text) => String(text ?? '').split(/(\s+)/).map((t) => /^\s*$/.t
 /* ---------- pages ---------- */
 const PAGES = [
   ['dictado', '🎙', 'Dictado'], ['stats', '📊', 'Estadísticas'], ['diccionario', '📖', 'Diccionario'],
-  ['ordenes', '⌘', 'Órdenes'], ['tareas', '✅', 'Tareas'], ['estilo', 'Tт', 'Estilo'], ['calibracion', '🎯', 'Calibración'], ['revisar', '🎧', 'Revisar'], null,
+  ['ordenes', '⚡', 'Órdenes'], ['tareas', '✅', 'Tareas'], ['estilo', 'Tт', 'Estilo'], ['calibracion', '🎯', 'Calibración'], ['revisar', '🎧', 'Revisar'], null,
   ['config', '⚙️', 'Configuración'], ['dev', '🛠', 'Desarrollador'], ['doctor', '🩺', 'Doctor'], ['ayuda', '❔', 'Ayuda'],
 ];
 let page = 'dictado', flaggedToday = 0;
@@ -311,13 +313,13 @@ RENDER.dictado = async () => {
   ${h.saving ? '' : `<div class="banner warn"><span class="grow">El historial está apagado: no se guarda lo que dictas.</span><button class="small" data-a="saveflag" data-key="history.save_transcripts" data-v="true">Activarlo</button></div>`}
   <div class="grid2"><div>
     <div class="card hero"><h2>Haz que EVA01 suene como tú</h2><p>Configura estilos de escritura distintos para cada aplicación.</p><a class="btn light" href="#estilo">Empezar ahora</a></div>
-    <div class="row" style="justify-content:space-between;margin-top:22px"><h3 style="margin:0">Historial</h3><input class="search" type="text" id="hq" placeholder="Buscar…" value="${esc(historyQuery)}"></div>
+    <div class="row" style="justify-content:space-between;margin-top:22px"><h3 style="margin:0">Historial</h3>${h.records.length ? '<button class="small" data-a="clearhist">Vaciar historial</button>' : ''}<input class="search" type="text" id="hq" placeholder="Buscar…" value="${esc(historyQuery)}"></div>
     <div id="hist"></div>
   </div><div>
     <div class="card"><div class="stat"><b>${num(o.total_words)}</b><span>palabras totales</span></div>
       <div class="stat"><b>${num(o.average_words)}</b><span>palabras por dictado</span></div>
       <div class="stat" style="margin:0"><b>${num(o.streak_days)}</b><span>días seguidos</span></div></div>
-    <div class="card"><h2>Sin límites</h2><p class="sub" style="margin:0">Hoy: ${num(o.today_words)} palabras en ${num(o.today_dictations)} dictados. Tu historial, diccionario y estadísticas viven en este Mac: no hay cupo semanal.</p></div>
+    <div class="card"><h2>Sin límites</h2><p class="sub" style="margin:0">Hoy: ${num(o.today_words)} palabras en ${num(o.today_dictations)} dictados. Tu historial, diccionario y estadísticas viven en este ${SYS.pc}: no hay cupo semanal.</p></div>
     <div class="card"><h2>${o.flagged_today ? `Marcaste ${o.flagged_today} hoy` : 'Calibra con tu voz'}</h2><p class="sub" style="margin:0 0 12px">Lo que sale mal (⚑) lo cuentas una vez —comando o dictado, qué querías decir, qué palabras— y EVA01 lo aprende.</p><a class="btn primary" href="#calibracion">Abrir calibración</a></div>
   </div></div>`;
   paintHistory();
@@ -325,7 +327,7 @@ RENDER.dictado = async () => {
 function paintHistory() {
   const q = historyQuery.trim().toLowerCase();
   const rows = historyRows.filter((r) => !q || (r.text + ' ' + r.raw).toLowerCase().includes(q));
-  if (!rows.length) { $('#hist').innerHTML = `<div class="card empty">${historyRows.length ? 'Nada coincide con la búsqueda.' : 'Todavía no hay dictados. Mantén fn y habla.'}</div>`; return; }
+  if (!rows.length) { $('#hist').innerHTML = `<div class="card empty">${historyRows.length ? 'Nada coincide con la búsqueda.' : `Todavía no hay dictados. Mantén ${esc(SYS.dictation)} y habla.`}</div>`; return; }
   let html = '', last = '';
   for (const r of rows) {
     if (r.day !== last) { last = r.day; html += `<div class="day"><span>${esc(dayLabel(r.day))}</span></div><div class="card flush">`; }
@@ -340,7 +342,8 @@ function itemHtml(r) {
     <div class="txt" data-a="toggle" data-id="${r.id}">${r.text.trim() ? esc(r.text) : '<span class="sub">(vacío: no se entendió nada)</span>'}${r.bad ? ` <span class="pill warn" style="font-size:11px">${r.kind === 'command' ? 'reportado · comando' : 'reportado'}</span>` : ''}</div>
     <div class="acts">${r.audio ? `<button class="icon" title="Escuchar" data-a="play" data-id="${r.id}">▶</button>` : ''}
       <button class="icon" title="Copiar" data-a="copy" data-id="${r.id}">⧉</button>
-      <button class="icon" title="${r.bad ? 'Reportado: toca para editar el reporte' : 'Salió mal: contarle a EVA01 qué pasó'}" data-a="flag" data-id="${r.id}">⚑</button></div></div>`;
+      <button class="icon" title="${r.bad ? 'Reportado: toca para editar el reporte' : 'Salió mal: contarle a EVA01 qué pasó'}" data-a="flag" data-id="${r.id}">⚑</button>
+      <button class="icon" title="Borrar del historial" data-a="delrow" data-id="${r.id}">🗑</button></div></div>`;
 }
 function detailHtml(r) {
   return `<div class="detail"><dl style="margin:0"><dt>Lo que oyó el modelo</dt><dd>${esc(r.raw) || '—'}</dd>
@@ -354,7 +357,7 @@ RENDER.stats = async () => {
   const o = await api('overview'); const max = Math.max(1, ...o.last_days.map((d) => d.words));
   const rework = o.dictations ? ((o.flagged_total / o.dictations) * 100).toFixed(1) : '0';
   const dec = { AutoApproved: ['Ejecutadas solas', 'ok'], UserConfirmed: ['Confirmadas por ti', 'ok'], UserRejected: ['Rechazadas por ti', 'warn'], Blocked: ['Bloqueadas', 'fail'] };
-  $('#main').innerHTML = head('Estadísticas', 'Calculadas en este Mac a partir de tu historial.') + `
+  $('#main').innerHTML = head('Estadísticas', `Calculadas en este ${SYS.pc} a partir de tu historial.`) + `
   <div class="kpis">
     <div class="kpi"><b>${num(o.total_words)}</b><span>palabras dictadas</span></div><div class="kpi"><b>${num(o.dictations)}</b><span>dictados</span></div>
     <div class="kpi"><b>${num(o.average_words)}</b><span>palabras por dictado</span></div><div class="kpi"><b>${num(o.streak_days)}</b><span>días seguidos</span></div>
@@ -759,7 +762,7 @@ function paintStyle(c) {
 /* --- Calibración --- */
 function feedbackHtml(f) {
   const bad = (f.words || []).filter((w) => w.heard || w.meant);
-  return `<div style="margin:6px 0 10px"><span class="pill ${f.kind === 'command' ? 'blue' : 'mute'}">${f.kind === 'command' ? '⌘ era una orden' : '🎙 era un dictado'}</span>
+  return `<div style="margin:6px 0 10px"><span class="pill ${f.kind === 'command' ? 'blue' : 'mute'}">${f.kind === 'command' ? '⚡ era una orden' : '🎙 era un dictado'}</span>
     ${(f.causes || []).map((c) => `<span class="pill mute">${esc((CAUSES.find((x) => x[0] === c) || [])[1] || c)}</span>`).join(' ')}
     ${f.note ? `<p class="help" style="margin:6px 0 0">${esc(f.note)}</p>` : ''}
     ${bad.length ? `<div style="margin-top:8px">${bad.map((w) => `<div class="learned"><span><code>${esc(w.heard || '(nada)')}</code> → <code>${esc(w.meant || '(sobra)')}</code> <span class="help">${esc(w.category || '')}${STAGES[w.stage] ? ' · ' + STAGES[w.stage][0] : ''}</span></span><span class="help">${w.learn ? 'aprendida' : w.dict ? 'diccionario' : 'solo registro'}</span></div>`).join('')}</div>` : ''}</div>`;
@@ -772,7 +775,7 @@ async function paintLearned() {
 }
 RENDER.calibracion = async () => {
   const [c, l] = await Promise.all([api('calibration'), api('learned')]); flaggedToday = c.flagged_today; renderNav();
-  $('#main').innerHTML = head('Calibración', 'Enséñale a EVA01 tu voz y corrige lo que salió mal.') + calCard(l) + learnedCard(l) + `<h3>Dictados marcados con ⚑</h3><p class="sub" style="margin-top:0">Los que marcaste (o con ⌃⌥⌘M): escúchalos, dinos cómo debían salir y añade lo que falte al diccionario.</p>` + `
+  $('#main').innerHTML = head('Calibración', 'Enséñale a EVA01 tu voz y corrige lo que salió mal.') + calCard(l) + learnedCard(l) + `<h3>Dictados marcados con ⚑</h3><p class="sub" style="margin-top:0">Los que marcaste (o con ${esc(SYS.flag)}): escúchalos, dinos cómo debían salir y añade lo que falte al diccionario.</p>` + `
   <div class="kpis"><div class="kpi"><b>${num(c.flagged.length)}</b><span>marcados en total</span></div><div class="kpi"><b>${num(c.flagged_today)}</b><span>en las últimas 24 h</span></div>
     <div class="kpi"><b>${esc(c.padding)}</b><span>relleno de audio (stt.padding)</span></div><div class="kpi"><b>${c.second_opinion ? 'sí' : 'no'}</b><span>segunda opinión</span></div></div>
   <div class="card"><h2>Ajustes de reconocimiento</h2><div class="row"><div style="flex:1;min-width:180px"><label class="f" style="margin-top:0">Relleno de audio</label><select data-a="setsel" data-key="stt.padding">${['auto', 'silence', 'none'].map((v) => `<option ${v === c.padding ? 'selected' : ''}>${v}</option>`).join('')}</select><div class="help">«auto» es lo medido como mejor; prueba con tus marcados.</div></div>
@@ -784,7 +787,7 @@ RENDER.calibracion = async () => {
     ${r.feedback ? feedbackHtml(r.feedback) : ''}
     <dl style="margin:0"><dt class="help">Oído</dt><dd style="margin:0 0 8px">${esc(r.raw) || '—'}</dd><dt class="help">Pegado — toca una palabra para el diccionario</dt><dd style="margin:0 0 8px">${wordsOf(r.text)}</dd></dl>
     <label class="f" style="margin-top:6px">Cómo debía salir</label><textarea id="exp-${r.id}" placeholder="Escribe el texto correcto">${esc(r.expected || '')}</textarea>
-    <div style="margin-top:8px"><button class="primary small" data-a="saveexp" data-id="${r.id}">Guardar como muestra</button> <button class="small" data-a="flag" data-id="${r.id}">Detallar qué falló</button></div></div>`).join('') : '<div class="card empty">Nada marcado. Cuando un dictado salga mal, pulsa ⚑ en el historial o ⌃⌥⌘M.</div>'}
+    <div style="margin-top:8px"><button class="primary small" data-a="saveexp" data-id="${r.id}">Guardar como muestra</button> <button class="small" data-a="flag" data-id="${r.id}">Detallar qué falló</button></div></div>`).join('') : `<div class="card empty">Nada marcado. Cuando un dictado salga mal, pulsa ⚑ en el historial o ${esc(SYS.flag)}.</div>`}
   <div class="card"><h2>Corpus</h2><p class="sub" style="margin-top:0">Cada corrección guardada deja el par audio + texto en <code>${esc(c.harvest_dir)}</code>. Con eso se mide y se mejora el reconocimiento:<br><code>cargo run --release -p eva-eval -- --corpus "${esc(c.harvest_dir)}" --padding auto</code></p><button data-a="fix" data-id="open_harvest">Abrir carpeta</button></div>`;
   paintLearned();
 };
@@ -851,19 +854,19 @@ async function calResume() {
 /* --- Configuración --- */
 const SECTIONS = [
   ['General', [['wake', 'Palabra de activación', 'text', 'La que va antes de una orden («Adán, abre Brave»).'],
-    ['hotkey.dictation', 'Tecla de dictado', 'text', '«fn» o una combinación: cmd+shift+space, alt+space…'],
-    ['hotkey.confirm', 'Tecla «sí» a una pregunta', 'text', ''], ['hotkey.cancel', 'Tecla «no» / cancelar', 'text', ''], ['hotkey.flag_bad', 'Tecla «esto salió mal»', 'text', '']]],
-  ['Sonido al dictar', [['dictation.pause_media', 'Pausar la música y silenciar el Mac mientras hablas', 'bool', 'Al mantener la tecla: Spotify o Música (si suenan) se pausan y el volumen del Mac baja a cero, para que el micrófono te oiga solo a ti. Al soltar, todo vuelve. La primera vez macOS pide permiso para controlar Spotify o Música.']]],
+    ['hotkey.dictation', 'Tecla de dictado', 'key', SYS.windows ? 'La mantienes para hablar. Una combinación (alt+space, ctrl+shift+space, f8…) o «rctrl»: el Ctrl derecho solo.' : '«fn» o una combinación: cmd+shift+space, alt+space…'],
+    ['hotkey.confirm', 'Tecla «sí» a una pregunta', 'key', ''], ['hotkey.cancel', 'Tecla «no» / cancelar', 'key', ''], ['hotkey.flag_bad', 'Tecla «esto salió mal»', 'key', '']]],
+  ['Sonido al dictar', [['dictation.pause_media', `Pausar la música y silenciar ${SYS.windows ? 'el PC' : 'el Mac'} mientras hablas`, 'bool', SYS.windows ? 'Al mantener la tecla, lo que esté sonando (Spotify, el navegador, cualquier reproductor) se pausa y el sonido del PC se silencia, para que el micrófono te oiga solo a ti. Al soltar, todo vuelve.' : 'Al mantener la tecla: Spotify o Música (si suenan) se pausan y el volumen del Mac baja a cero, para que el micrófono te oiga solo a ti. Al soltar, todo vuelve. La primera vez macOS pide permiso para controlar Spotify o Música.']]],
   ['Historial', [['history.save_transcripts', 'Guardar el texto de cada dictado', 'bool', 'Apagado: nada de lo que dices se escribe en disco.'],
     ['history.keep_days', 'Días que se conservan', 'int', '0 = para siempre. Los marcados con ⚑ nunca se borran.']]],
   ['Agentes', [['agents.priority', 'Prioridad', 'list', 'Separados por comas: codex, claude_code'],
     ['agents.worktree', 'Cada tarea en una rama desechable de git', 'bool', ''], ['agents.default_project', 'Proyecto por defecto', 'text', 'Cuando la pantalla no dice cuál.'],
     ['agents.project_roots', 'Carpetas de proyectos', 'lines', 'Una por línea; sus subcarpetas son proyectos.']]],
-  ['Avisos', [['feedback.voice', 'Voz para anunciar resultados', 'text', 'Una voz de `say`: Mónica, Paulina…'],
+  ['Avisos', [['feedback.voice', 'Voz para anunciar resultados', 'text', SYS.windows ? 'Una voz instalada en Windows: Sabina, Raul… (Configuración → Hora e idioma → Voz).' : 'Una voz de `say`: Mónica, Paulina…'],
     ['feedback.speak_task_results', 'Decir en voz alta cuando una tarea termina', 'bool', ''], ['feedback.notify_task_results', 'Notificación cuando una tarea termina', 'bool', ''],
     ['feedback.task_timeout_secs', 'Segundos máximos por tarea', 'int', '0 = sin límite.'],
     ['feedback.send_animation_ms', 'Espera antes de pegar (ms)', 'int', 'La flecha de la isla se ve un instante antes de que aparezca el texto. 0 = pegar al instante, sin esperar nada.']]],
-  ['Modelo remoto (apagado por defecto)', [['remote.enabled', 'Usar un modelo remoto', 'bool', 'Si lo activas, lo que dictas SALE de tu Mac hacia ese servicio.'],
+  ['Modelo remoto (apagado por defecto)', [['remote.enabled', 'Usar un modelo remoto', 'bool', `Si lo activas, lo que dictas SALE de tu ${SYS.pc} hacia ese servicio.`],
     ['remote.base_url', 'Dirección de la API', 'text', 'https://api.openai.com/v1'], ['remote.api_key_env', 'Variable de entorno de la clave', 'text', 'La clave nunca se guarda aquí.'],
     ['remote.model', 'Modelo', 'text', ''], ['remote.use_for', 'Para qué', 'list', 'edit, format']]],
 ];
@@ -875,6 +878,7 @@ function fieldHtml([key, label, kind, help]) {
   if (key in dirty) cur = dirty[key];
   const h = help ? `<div class="help">${esc(help)}</div>` : '';
   if (kind === 'bool') return `<div class="toggle"><div><div class="t">${label}</div>${h}</div><label class="switch"><input type="checkbox" data-a="cfg" data-key="${key}" data-kind="bool" ${cur ? 'checked' : ''}><span></span></label></div>`;
+  if (kind === 'key') return `<label class="f">${label}</label><div class="row"><input type="text" id="k-${key}" data-a="cfg" data-key="${key}" data-kind="text" value="${esc(cur ?? '')}" style="flex:1;min-width:160px"><button class="small" data-a="keycap" data-key="${key}">Pulsar tecla…</button></div>${h}`;
   const val = kind === 'list' ? (cur || []).join(', ') : kind === 'lines' ? (cur || []).join('\n') : (cur ?? '');
   const input = kind === 'lines' ? `<textarea data-a="cfg" data-key="${key}" data-kind="lines">${esc(val)}</textarea>`
     : `<input type="${kind === 'int' ? 'number' : 'text'}" data-a="cfg" data-key="${key}" data-kind="${kind}" value="${esc(val)}">`;
@@ -887,10 +891,34 @@ function paintConfig() {
     `<button class="primary" id="savecfg" data-a="savecfg">Guardar cambios</button>`) +
     `<div id="cfgmsg">${cfg.warnings.map((w) => `<div class="banner warn">${esc(w)}</div>`).join('')}</div>` +
     SECTIONS.map(([t, fields]) => `<div class="card"><h2>${t}</h2>${fields.map(fieldHtml).join('')}</div>`).join('') +
-    `<div class="card"><h2>Seguridad: qué puede hacer cada quien</h2><p class="sub" style="margin-top:0">Por acción: <b>auto</b> la ejecuta, <b>confirm</b> te pregunta (⌘↩ / ⌘⎋, nunca por voz), <b>block</b> la rechaza. Hay pisos de seguridad que no se pueden aflojar.</p>
+    `<div class="card"><h2>Seguridad: qué puede hacer cada quien</h2><p class="sub" style="margin-top:0">Por acción: <b>auto</b> la ejecuta, <b>confirm</b> te pregunta (${esc(SYS.confirm)} / ${esc(SYS.cancel)}, nunca por voz), <b>block</b> la rechaza. Hay pisos de seguridad que no se pueden aflojar.</p>
     <table><tr><th>Acción</th><th>Tú, por voz</th><th>Un agente (MCP)</th></tr>${policies}</table>
     <label class="f">Segundos que espera una confirmación</label><input type="number" data-a="cfg" data-key="gateway.confirm_timeout_secs" data-kind="int" value="${esc(dirty['gateway.confirm_timeout_secs'] ?? cfg.confirm_timeout_secs ?? '')}" placeholder="30"></div>
     <div class="card"><h2>Archivos</h2><div class="row"><button data-a="fix" data-id="open_config">Abrir config.toml</button><button data-a="fix" data-id="open_commands">Abrir carpeta de órdenes</button><button data-a="fix" data-id="open_logs">Abrir registros</button></div></div>`;
+}
+/* A shortcut, by pressing it. Its keys go in the config's words (ctrl+alt+m). */
+function comboOf(e) {
+  const named = { Space: 'space', Enter: 'return', NumpadEnter: 'return', Escape: 'escape', Tab: 'tab', Backspace: 'backspace', Delete: 'delete', Insert: 'insert', Home: 'home', End: 'end', PageUp: 'pageup', PageDown: 'pagedown', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+  const key = named[e.code] || (/^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : /^Digit\d$/.test(e.code) ? e.code.slice(5) : /^F\d{1,2}$/.test(e.code) ? e.code.toLowerCase() : null);
+  if (!key) return null;
+  return [e.ctrlKey && 'ctrl', e.altKey && 'alt', e.shiftKey && 'shift', e.metaKey && (SYS.windows ? 'win' : 'cmd'), key].filter(Boolean).join('+');
+}
+let stopCapture = null;
+function captureKey(button) {
+  if (stopCapture) return stopCapture();
+  const key = button.dataset.key, input = document.getElementById('k-' + key), was = button.textContent;
+  button.textContent = 'Púlsala ahora…';
+  const done = (combo) => { if (combo) { input.value = combo; ACTIONS.cfg(input); } stopCapture(); };
+  const down = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const combo = comboOf(e); if (!combo) return;
+    if (!combo.includes('+') && !/^f\d+$/.test(combo) && !(key === 'hotkey.cancel' && combo === 'escape')) return toast('Añade Ctrl, Alt o Mayús: una tecla sola dejaría de escribir.');
+    done(combo);
+  };
+  // The right Ctrl on its own is a dictation key (Windows); it is known when it comes up alone.
+  const up = (e) => { e.preventDefault(); if (SYS.windows && key === 'hotkey.dictation' && e.code === 'ControlRight') done('rctrl'); };
+  stopCapture = () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true); window.removeEventListener('blur', stopCapture); button.textContent = was; stopCapture = null; };
+  window.addEventListener('keydown', down, true); window.addEventListener('keyup', up, true); window.addEventListener('blur', stopCapture);
 }
 function readCfgInput(el) {
   const kind = el.dataset.kind;
@@ -944,22 +972,22 @@ RENDER.dev = async () => {
     <div class="row" style="margin-top:8px"><div style="flex:1;min-width:160px"><label class="f" style="margin-top:0">Idioma</label><input type="text" value="${esc(s.language)}" data-a="devset" data-key="stt.language"></div>
       <div style="flex:1;min-width:160px"><label class="f" style="margin-top:0">Relleno de audio</label><select data-a="devset" data-key="stt.padding">${['auto', 'silence', 'none'].map((v) => `<option ${v === s.padding ? 'selected' : ''}>${v}</option>`).join('')}</select></div></div></div>
 
-  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Formato del texto</h2>${dot(f.apple_intelligence, true)}</div>
-    <p class="sub" style="margin:6px 0 0">${f.apple_intelligence ? '<b>Apple Intelligence</b> (Foundation Models, en el equipo): puntuación, mayúsculas y estilo por app.' : '<b>Solo reglas</b>: Apple Intelligence no está disponible en este Mac (Ajustes del Sistema → Apple Intelligence y Siri).'}</p>
-    <p class="sub" style="margin:8px 0 0">Modelo remoto: ${f.remote.enabled ? `<b>activado</b> (${esc(f.remote.model)} en ${esc(f.remote.base_url)} para ${esc(f.remote.use_for.join(', ') || '—')}). Esos textos salen de este Mac.` : 'apagado: nada sale de tu Mac.'}
+  <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Formato del texto</h2>${dot(f.apple_intelligence || (SYS.windows && r.running && r.model_ready), true)}</div>
+    <p class="sub" style="margin:6px 0 0">${f.apple_intelligence ? '<b>Apple Intelligence</b> (Foundation Models, en el equipo): puntuación, mayúsculas y estilo por app.' : SYS.windows ? `<b>Reglas</b>: puntuación, mayúsculas, muletillas y estilo por app. Reescribir lo que seleccionas${r.running && r.model_ready ? ` lo hace el <b>modelo local</b> (${esc(r.model)}).` : ' necesita el modelo local de abajo, que ahora no responde.'}` : '<b>Solo reglas</b>: Apple Intelligence no está disponible en este Mac (Ajustes del Sistema → Apple Intelligence y Siri).'}</p>
+    <p class="sub" style="margin:8px 0 0">Modelo remoto: ${f.remote.enabled ? `<b>activado</b> (${esc(f.remote.model)} en ${esc(f.remote.base_url)} para ${esc(f.remote.use_for.join(', ') || '—')}). Esos textos salen de este ${SYS.pc}.` : `apagado: nada sale de tu ${SYS.pc}.`}
       <a href="#config">Cambiar en Configuración</a></p></div>
 
   <div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Modelo local (Ollama)</h2>${dot((r.enabled || r.polish) && r.running && r.model_ready, r.enabled || r.polish)}</div>
-    <p class="sub" style="margin:6px 0 12px">Un modelo pequeño en este Mac para lo que las reglas no alcanzan. Solo se usa un servidor de este Mac; si no responde, se omite sin error.</p>
+    <p class="sub" style="margin:6px 0 12px">Un modelo pequeño en este ${SYS.pc} para lo que las reglas no alcanzan. Solo se usa un servidor de este ${SYS.pc}; si no responde, se omite sin error.</p>
     <div class="toggle"><div><div class="t">Pulir cada dictado</div><div class="help">Quita autocorrecciones («puedes una hacer» → «puedes hacer») y arregla inglés técnico que el glosario no conoce («Now the Yess» → «Next.js»). Solo acepta cambios que suenan como lo que dijiste; lo demás se descarta. Añade ~0,5–1 s.</div></div>
       <label class="switch"><input type="checkbox" data-a="devflag" data-key="dictation.polish" ${r.polish ? 'checked' : ''}><span></span></label></div>
     <div class="toggle"><div><div class="t">Resolver apps mal dichas</div><div class="help">Cuando «abre <i>algo</i>» no coincide con ninguna app, decide cuál de tus apps quisiste decir y lo recuerda.</div></div>
       <label class="switch"><input type="checkbox" data-a="devflag" data-key="resolver.enabled" ${r.enabled ? 'checked' : ''}><span></span></label></div>
-    ${!r.local_address ? '<div class="banner warn">La dirección no es de este Mac: se ignora. Usa http://127.0.0.1:11434/v1</div>' : ''}
+    ${!r.local_address ? `<div class="banner warn">La dirección no es de este ${SYS.pc}: se ignora. Usa http://127.0.0.1:11434/v1</div>` : ''}
     ${r.running ? `<p class="sub" style="margin:8px 0">Ollama responde en ${esc(r.base_url)} · ${sel.length} modelo${sel.length === 1 ? '' : 's'} descargado${sel.length === 1 ? '' : 's'}${r.installed.some((x) => x.loaded) ? ' · cargado en memoria: <b>' + esc(r.installed.filter((x) => x.loaded).map((x) => x.name).join(', ')) + '</b>' : ''}.</p>`
-      : `<div class="banner warn"><span class="grow">No responde nada en ${esc(r.base_url)}. Arranca Ollama para usarlo.</span>${hint('brew services start ollama', 'Copiar «arrancar Ollama»')}</div>`}
+      : `<div class="banner warn"><span class="grow">No responde nada en ${esc(r.base_url)}. Arranca Ollama para usarlo.</span>${hint(SYS.windows ? 'ollama serve' : 'brew services start ollama', 'Copiar «arrancar Ollama»')}</div>`}
     <label class="f">Modelo</label><select data-a="devset" data-key="resolver.model">${modelOptions}</select>
-    <div class="help">${r.model_ready ? 'Listo.' : `«${esc(r.model)}» no está descargado.`} ${toInstall.length ? 'Otros que aguanta tu Mac: ' + toInstall.map((n) => `<code>${esc(n)}</code>`).join(', ') + '.' : ''}</div>
+    <div class="help">${r.model_ready ? 'Listo.' : `«${esc(r.model)}» no está descargado.`} ${toInstall.length ? `Otros que aguanta tu ${SYS.pc}: ` + toInstall.map((n) => `<code>${esc(n)}</code>`).join(', ') + '.' : ''}</div>
     ${r.model_ready ? '' : `<div style="margin-top:8px">${hint('ollama pull ' + r.model, 'Copiar «descargar modelo»')}</div>`}
     ${toInstall.length ? `<div style="margin-top:8px" class="row">${toInstall.filter((n) => n !== r.model).map((n) => hint('ollama pull ' + n, 'Copiar: pull ' + n)).join(' ')}</div>` : ''}
     <label class="f">Dirección (Ollama)</label><input type="text" value="${esc(r.base_url)}" data-a="devset" data-key="resolver.base_url"><div class="help">Debe ser 127.0.0.1 o localhost.</div>
@@ -993,12 +1021,15 @@ RENDER.ayuda = async () => {
   const i = await api('info');
   $('#main').innerHTML = head('Ayuda', `EVA01 ${esc(i.version)}`) + `
   <div class="card flush"><table><tr><th>Haces</th><th>Pasa</th></tr>
-  <tr><td><b>Mantienes fn</b> y hablas</td><td>El texto aparece donde tengas el cursor.</td></tr>
+  <tr><td><b>Mantienes ${esc(SYS.dictation)}</b> y hablas</td><td>El texto aparece donde tengas el cursor.</td></tr>
   <tr><td>«Adán, abre Brave»</td><td>Abre la app (y «cierra Spotify», «busca el clima»).</td></tr>
   <tr><td>«Adán, arregla el bug del login»</td><td>Tarea para Codex o Claude Code en una rama <code>eva/xxxx</code>.</td></tr>
+  ${SYS.windows ? `<tr><td><b>Clic en la píldora</b></td><td>Empieza a dictar; otro clic termina.</td></tr>
+  <tr><td><b>Mayús + clic</b> (o clic central) en la píldora</td><td>Reacciones rápidas.</td></tr>
+  <tr><td><b>Clic derecho</b> en la píldora</td><td>Tu historial.</td></tr>` : ''}
   <tr><td>Seleccionas texto, «Adán, hazlo más corto»</td><td>Reescribe la selección.</td></tr>
-  <tr><td><b>⌘↩ / ⌘⎋</b></td><td>Contestas sí / no cuando EVA01 pregunta.</td></tr>
-  <tr><td><b>⌃⌥⌘M</b></td><td>Marca el último dictado como mal transcrito (guarda su audio).</td></tr></table></div>
+  <tr><td><b>${esc(SYS.confirm)} / ${esc(SYS.cancel)}</b></td><td>Contestas sí / no cuando EVA01 pregunta.</td></tr>
+  <tr><td><b>${esc(SYS.flag)}</b></td><td>Marca el último dictado como mal transcrito (guarda su audio).</td></tr></table></div>
   <div class="card"><h2>Dónde está todo</h2><table>${[['Datos y modelos', i.support_dir], ['Configuración', i.config_path], ['Órdenes propias', i.commands_dir], ['Audios marcados', i.harvest_dir], ['Base de datos', i.database]].map(([k, v]) => `<tr><td>${k}</td><td><code>${esc(v)}</code></td></tr>`).join('')}</table></div>
   <div class="card"><h2>Lo que este panel no tiene</h2><p class="sub" style="margin:0">Notas, «Transforms» y planes de pago: EVA01 no los tiene, así que no hay pantalla que simule que existen.</p></div>`;
 };
@@ -1006,7 +1037,7 @@ RENDER.ayuda = async () => {
 /* --- Doctor --- */
 let lastReport = null, filter = 'all', running = false;
 const FIXES = { reset_accessibility: ['Restablecer permiso', 'Quita el permiso viejo de EVA01 y abre Ajustes'], open_accessibility: ['Abrir Ajustes', 'Privacidad y seguridad → Accesibilidad'],
-  open_microphone: ['Abrir Ajustes', 'Privacidad y seguridad → Micrófono'], restart_app: ['Reiniciar EVA01', 'Cierra y vuelve a abrir la app'],
+  open_microphone: [SYS.windows ? 'Abrir Configuración' : 'Abrir Ajustes', 'Privacidad y seguridad → Micrófono'], restart_app: ['Reiniciar EVA01', 'Cierra y vuelve a abrir la app'],
   install_model: ['Instalar modelo de voz', 'Descarga ~940 MB'], enable_startup: ['Abrir al iniciar sesión', ''], open_logs: ['Abrir registros', ''] };
 RENDER.doctor = async () => {
   $('#main').innerHTML = head('Doctor', 'Diagnóstico, soluciones y registros en vivo', '<button id="run" class="primary" data-a="rundoc">Ejecutar diagnóstico</button> <button id="smoke" data-a="rundoc" data-smoke="1" title="Hace que cada agente responda algo de verdad">Probar agentes</button>') + `
@@ -1091,7 +1122,7 @@ function paintReport() {
     ${r.audio ? `<div style="margin-top:8px"><audio controls src="/audio/${r.id}.wav?t=${encodeURIComponent(token)}" style="width:100%"></audio></div>` : ''}
     <div class="rp-step">1 · ¿Qué estabas haciendo?</div>
     <div class="seg"><button data-rp="kind" data-k="dictation" class="${cmd ? '' : 'on'}"><b>🎙 Dictaba</b><span>Quería que se escribiera lo que dije</span></button>
-      <button data-rp="kind" data-k="command" class="${cmd ? 'on' : ''}"><b>⌘ Daba una orden</b><span>Quería que EVA01 hiciera algo («${esc(overview ? overview.wake_word : 'Adán')}, abre Brave»)</span></button></div>
+      <button data-rp="kind" data-k="command" class="${cmd ? 'on' : ''}"><b>⚡ Daba una orden</b><span>Quería que EVA01 hiciera algo («${esc(overview ? overview.wake_word : 'Adán')}, abre Brave»)</span></button></div>
     <div class="rp-step">2 · ¿Qué quisiste decir?<small>${cmd ? 'la orden completa, como la dijiste' : 'el texto tal como debía salir'}</small></div>
     <textarea id="rp-intended" placeholder="${cmd ? 'Adán, abre Brave' : 'Escribe el texto correcto'}">${esc(r.intended)}</textarea>
     <div class="rp-step">3 · Palabras que fallaron<small>EVA01 compara y te dice en qué etapa se torció cada una</small></div>
@@ -1156,7 +1187,7 @@ const RP = {
 let trData = null, trFilter = 'pending';
 RENDER.revisar = async () => { trData = await api('training', { filter: trFilter }); paintRevisar(); };
 async function trReload() { trData = await api('training', { filter: trFilter }); paintRevisar(); }
-const TR_KIND = { dictation: ['🎙', 'dictado', 'mute'], command: ['⌘', 'orden', 'blue'], empty: ['⚠', 'no se entendió nada', 'warn'] };
+const TR_KIND = { dictation: ['🎙', 'dictado', 'mute'], command: ['⚡', 'orden', 'blue'], empty: ['⚠', 'no se entendió nada', 'warn'] };
 function trWhen(r) {
   const d = r.at && /^\d{4}-/.test(r.at) ? new Date(r.at) : new Date((r.modified || 0) * 1000);
   return d.toLocaleString('es', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -1178,7 +1209,7 @@ function paintRevisar() {
   const t = trData, pct = Math.min(100, Math.round((t.reviewed / t.goal) * 100)), pending = t.samples - t.reviewed;
   const tabs = [['pending', `Por revisar (${pending})`], ['reviewed', `Revisados (${t.reviewed})`], ['all', `Todos (${t.samples})`]];
   $('#main').innerHTML = head('Revisar', 'Tus dictados y órdenes, con tu voz, contra lo que EVA01 escribió. Es la única forma de medir cómo te oye <b>a ti</b>.') + `
-    <div class="card"><div class="toggle"><div><div class="t">Modo entrenamiento</div><div class="help">Guarda el audio de cada dictado y orden <b>en este Mac</b> (nunca sale de aquí) junto con lo que se oyó. Lo que no revises se borra a los ${t.keep_days} días; lo que revises es tu corpus y se queda. Nada se guarda si hay un campo de contraseña enfocado.</div></div>
+    <div class="card"><div class="toggle"><div><div class="t">Modo entrenamiento</div><div class="help">Guarda el audio de cada dictado y orden <b>en este ${SYS.pc}</b> (nunca sale de aquí) junto con lo que se oyó. Lo que no revises se borra a los ${t.keep_days} días; lo que revises es tu corpus y se queda. Nada se guarda si hay un campo de contraseña enfocado.</div></div>
       <label class="switch"><input type="checkbox" data-a="trtoggle" ${t.enabled ? 'checked' : ''}><span></span></label></div>
       <div class="row" style="margin-top:8px"><span class="help">${num(t.samples)} audios · ${(t.bytes / 1048576).toFixed(1)} MB</span><span class="grow"></span><button class="small" data-a="fix" data-id="open_training">Abrir carpeta</button></div></div>
     <div class="card"><div class="row" style="justify-content:space-between"><b>${t.reviewed >= t.goal ? '🏆' : '🎯'} ${t.reviewed} de ${t.goal} revisados</b><span class="sub">${t.reviewed >= t.goal ? 'Ya se puede medir con tu voz' : `faltan ${t.goal - t.reviewed} para poder comparar modelos con tu voz`}</span></div>
@@ -1259,6 +1290,15 @@ const ACTIONS = {
   async saveexp(el) { await api('calibration.correct', { id: el.dataset.id, text: $('#exp-' + el.dataset.id).value }); toast('Guardado como muestra del corpus'); },
   cfg(el) { dirty[el.dataset.key] = readCfgInput(el); const b = $('#savecfg'); if (b) b.textContent = `Guardar cambios (${Object.keys(dirty).length})`; },
   savecfg() { return saveConfig(); },
+  keycap(el) { captureKey(el); },
+  async delrow(el) {
+    if (!confirm('¿Borrar este dictado del historial? No se puede deshacer.')) return;
+    await api('history.delete', { id: el.dataset.id }); historyRows = historyRows.filter((r) => r.id !== el.dataset.id); toast('Borrado'); paintHistory();
+  },
+  async clearhist() {
+    if (!confirm('¿Borrar TODOS los dictados guardados, también los marcados con ⚑ y su audio? No se puede deshacer.')) return;
+    await api('history.clear'); toast('Historial borrado'); go();
+  },
   async fix(el) {
     const result = el.closest('.fix') && el.closest('.fix').querySelector('[data-result]'); if (result) result.textContent = 'Un momento…';
     const r = await post(`/api/fix?id=${el.dataset.id}`); if (result) result.textContent = r.message; else toast(r.message);

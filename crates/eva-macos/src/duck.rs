@@ -16,10 +16,15 @@
 //! finished still ends with everything restored.
 
 use std::path::{Path, PathBuf};
+#[cfg(target_os = "macos")]
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+#[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
+
+#[cfg(windows)]
+use crate::windows::media::{pause_playing, restore_now, silence_output};
 
 /// What was changed, and so what has to be put back.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -48,7 +53,7 @@ impl Ducked {
         let mut ducked = Ducked::default();
         for line in text.lines() {
             match line.split_once(':') {
-                Some(("pause", app)) if PLAYERS.contains(&app) => ducked.paused.push(app.to_string()),
+                Some(("pause", app)) if is_player(app) => ducked.paused.push(app.to_string()),
                 Some(("volume", v)) => ducked.volume = v.trim().parse().ok().filter(|v| *v <= 100),
                 _ => {}
             }
@@ -57,7 +62,19 @@ impl Ducked {
     }
 }
 
+/// Whether `name` can be a player this paused: one of the two on a Mac, an
+/// application id ("Spotify.exe", "MSEdge") on Windows.
+fn is_player(name: &str) -> bool {
+    #[cfg(target_os = "macos")]
+    return PLAYERS.contains(&name);
+    #[cfg(not(target_os = "macos"))]
+    return !name.is_empty()
+        && name.len() <= 200
+        && name.chars().all(|c| c.is_alphanumeric() || "._!-\\{}".contains(c));
+}
+
 /// The two players that can be paused from outside.
+#[cfg(target_os = "macos")]
 const PLAYERS: [&str; 2] = ["Spotify", "Music"];
 
 /// What quieting and un-quieting actually does. A trait so the ordering
@@ -96,7 +113,7 @@ impl MediaDucker {
     /// The real one: AppleScript for the players, the system volume for the
     /// rest, and `state_file` to survive a crash.
     pub fn for_this_mac(state_file: PathBuf) -> MediaDucker {
-        MediaDucker::new(Box::new(MacBackend { state_file }))
+        MediaDucker::new(Box::new(SystemBackend { state_file }))
     }
 
     /// Says whether the Mac should be quiet. Instant; changes nothing yet.
@@ -136,22 +153,13 @@ pub fn recover(state_file: &Path) {
     }
 }
 
-struct MacBackend {
+struct SystemBackend {
     state_file: PathBuf,
 }
 
-impl Backend for MacBackend {
+impl Backend for SystemBackend {
     fn duck(&self) -> Option<Ducked> {
-        // Each step is its own `osascript` (a refusal from one app must not
-        // stop the others) and they run side by side.
-        let running: Vec<&str> = PLAYERS.iter().copied().filter(|p| crate::workspace::is_app_running(p)).collect();
-        let (paused, volume) = std::thread::scope(|scope| {
-            let players: Vec<_> = running.iter().map(|&app| scope.spawn(move || pause_if_playing(app))).collect();
-            let volume = scope.spawn(silence_output);
-            let paused: Vec<String> =
-                players.into_iter().filter_map(|h| h.join().ok().flatten()).map(str::to_string).collect();
-            (paused, volume.join().ok().flatten())
-        });
+        let (paused, volume) = quiet_everything();
         let ducked = Ducked { paused, volume };
         if !ducked.is_empty() {
             // Written before anything can go wrong afterwards.
@@ -170,6 +178,34 @@ impl Backend for MacBackend {
     }
 }
 
+/// Pauses what is playing and silences the output, side by side: what was
+/// paused, and the volume there was.
+#[cfg(windows)]
+fn quiet_everything() -> (Vec<String>, Option<u8>) {
+    std::thread::scope(|scope| {
+        let players = scope.spawn(pause_playing);
+        let volume = scope.spawn(silence_output);
+        (players.join().unwrap_or_default(), volume.join().ok().flatten())
+    })
+}
+
+/// Pauses the players and silences the output: what was paused, and the
+/// volume there was.
+#[cfg(target_os = "macos")]
+fn quiet_everything() -> (Vec<String>, Option<u8>) {
+    // Each step is its own `osascript` (a refusal from one app must not
+    // stop the others) and they run side by side.
+    let running: Vec<&str> = PLAYERS.iter().copied().filter(|p| crate::workspace::is_app_running(p)).collect();
+    std::thread::scope(|scope| {
+        let players: Vec<_> = running.iter().map(|&app| scope.spawn(move || pause_if_playing(app))).collect();
+        let volume = scope.spawn(silence_output);
+        let paused: Vec<String> =
+            players.into_iter().filter_map(|h| h.join().ok().flatten()).map(str::to_string).collect();
+        (paused, volume.join().ok().flatten())
+    })
+}
+
+#[cfg(target_os = "macos")]
 fn restore_now(ducked: &Ducked) {
     // The volume first, so a resumed song does not start at zero.
     if let Some(volume) = ducked.volume {
@@ -183,6 +219,7 @@ fn restore_now(ducked: &Ducked) {
 }
 
 /// Pauses `app` if it is playing. `Some(app)` if it did.
+#[cfg(target_os = "macos")]
 fn pause_if_playing(app: &'static str) -> Option<&'static str> {
     let state = osascript(&format!("tell application \"{app}\" to (player state is playing)")).ok()?;
     if state.trim() != "true" {
@@ -192,10 +229,12 @@ fn pause_if_playing(app: &'static str) -> Option<&'static str> {
 }
 
 /// The output volume and whether the output is muted, from `get volume settings`.
+#[cfg(target_os = "macos")]
 fn output_volume() -> Option<(u8, bool)> {
     parse_volume(&osascript("get volume settings").ok()?)
 }
 
+#[cfg(target_os = "macos")]
 fn parse_volume(settings: &str) -> Option<(u8, bool)> {
     let field =
         |name: &str| settings.split(',').find_map(|part| part.trim().strip_prefix(name).map(|v| v.trim().to_string()));
@@ -207,6 +246,7 @@ fn parse_volume(settings: &str) -> Option<(u8, bool)> {
 /// Sets the output volume to zero. `Some(previous)` if there was something to
 /// silence; a device with no volume control (some HDMI, some Bluetooth) or one
 /// that is already silent is left alone.
+#[cfg(target_os = "macos")]
 fn silence_output() -> Option<u8> {
     let (volume, muted) = output_volume()?;
     if volume == 0 || muted {
@@ -217,6 +257,7 @@ fn silence_output() -> Option<u8> {
 }
 
 /// Puts the volume back — unless the user moved it since (it is not zero).
+#[cfg(target_os = "macos")]
 fn restore_output(volume: u8) {
     if output_volume().is_some_and(|(now, _)| now == 0) {
         let _ = osascript(&format!("set volume output volume {volume}"));
@@ -224,6 +265,7 @@ fn restore_output(volume: u8) {
 }
 
 /// Runs one line of AppleScript, giving up after a few seconds.
+#[cfg(target_os = "macos")]
 fn osascript(script: &str) -> Result<String, String> {
     let mut child = Command::new("osascript")
         .arg("-e")
@@ -348,6 +390,7 @@ mod tests {
         assert_eq!(odd, Ducked { paused: vec!["Music".into()], volume: None });
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_volume_settings_line_is_read() {
         assert_eq!(

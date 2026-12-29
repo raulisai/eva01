@@ -64,7 +64,14 @@ pub fn has_natural_spanish(voices: &[Voice]) -> bool {
     voices.iter().filter_map(rank).any(|(quality, _)| quality >= 2)
 }
 
+#[cfg(windows)]
+pub use crate::windows::speech::installed;
+
+/// The voice named when none could be read: always there on its system.
+const FALLBACK: &str = if cfg!(windows) { "Microsoft Sabina" } else { "Paulina" };
+
 /// The voices installed on this Mac.
+#[cfg(target_os = "macos")]
 pub fn installed() -> Vec<Voice> {
     std::process::Command::new("say")
         .args(["-v", "?"])
@@ -81,7 +88,7 @@ pub fn resolve(wanted: &str) -> String {
     if !wanted.is_empty() && !wanted.eq_ignore_ascii_case("auto") {
         return wanted.to_string();
     }
-    best_spanish(&installed()).map_or_else(|| "Paulina".to_string(), |v| v.name.clone())
+    best_spanish(&installed()).map_or_else(|| FALLBACK.to_string(), |v| v.name.clone())
 }
 
 #[cfg(test)]

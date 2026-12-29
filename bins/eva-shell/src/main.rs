@@ -1,3 +1,6 @@
+// On Windows this is an app, not a console program.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
 //! The process the user sees: tray icon, global hotkey, overlay panel. Per
 //! `docs/PLAN.md` §3.3, this binary is deliberately small and has almost
 //! nothing in it that can crash — the actual work (audio, STT, agents)
@@ -13,28 +16,37 @@
 
 mod hotkeys;
 mod icons;
+#[cfg(windows)]
+mod island;
 mod model;
 mod panel_ui;
 mod paste_watch;
 mod supervisor;
 mod tray;
+#[cfg(windows)]
+mod windows_desk;
 
 use eva_config::Config;
 use eva_ipc::ShellToWorker;
-use eva_macos::{FnKeyEvent, FnKeyMonitor, Overlay, OverlayContent};
+#[cfg(target_os = "macos")]
+use eva_macos::Overlay;
+use eva_macos::{FnKeyEvent, FnKeyMonitor, OverlayContent};
 use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use global_hotkey::{GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState};
 use hotkeys::DictationKey;
+#[cfg(windows)]
+use island::Overlay;
 use model::{Command, KeyLabels, ShellModel};
-use objc2::MainThreadMarker;
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 use supervisor::{Supervisor, SupervisorEvent};
 use tao::event_loop::{ControlFlow, EventLoop};
 use tracing_subscriber::EnvFilter;
-use tray::{id as menu_id, Tray};
+use tray::{id as menu_id, Extras, Tray};
 use tray_icon::menu::MenuEvent;
 use uuid::Uuid;
+#[cfg(windows)]
+use windows_desk::WindowsDesk;
 
 /// How often the loop wakes to check keys, worker events and the clock —
 /// often enough that a key press feels instant, rarely enough to cost nothing.
@@ -43,6 +55,10 @@ const TICK: Duration = Duration::from_millis(40);
 fn main() {
     init_logging();
     tracing::info!("eva-shell iniciando");
+    #[cfg(windows)]
+    if !only_one_running() {
+        return;
+    }
 
     let loaded = Config::load();
     let mut startup_notes = loaded.warnings.clone();
@@ -60,14 +76,20 @@ fn main() {
     let Ok(hotkey_manager) = GlobalHotKeyManager::new() else {
         fatal("no se pudo inicializar el gestor de atajos globales");
     };
-    let Some(mtm) = MainThreadMarker::new() else { fatal("eva-shell debe ejecutarse en el hilo principal") };
-    let overlay = Overlay::new(mtm);
+    #[cfg(target_os = "macos")]
+    let overlay = {
+        let Some(mtm) = objc2::MainThreadMarker::new() else { fatal("eva-shell debe ejecutarse en el hilo principal") };
+        Overlay::new(mtm)
+    };
+    #[cfg(windows)]
+    let overlay = Overlay::new();
 
     let mut model = ShellModel::new(KeyLabels {
         confirm: hotkeys::label(&config.hotkey.confirm),
         cancel: hotkeys::label(&config.hotkey.cancel),
     });
-    let mut tray = match Tray::new(&model.tray(Instant::now())) {
+    let mut extras = cfg!(windows).then(Extras::default);
+    let mut tray = match Tray::new(&model.tray(Instant::now()), extras.as_ref()) {
         Ok(tray) => tray,
         Err(e) => fatal(&format!("no se pudo crear el ícono de bandeja: {e}")),
     };
@@ -88,8 +110,14 @@ fn main() {
         );
     }
     if !startup_notes.is_empty() {
-        notify("EVA01", &startup_notes.join("\n"));
+        let note = startup_notes.join("\n");
+        notify("EVA01", &note);
+        if let Some(extras) = &mut extras {
+            extras.notice = Some(note);
+        }
     }
+    #[cfg(windows)]
+    let mut desk = WindowsDesk::new(hotkeys::label(&config.hotkey.dictation));
 
     let supervisor = Supervisor::spawn(worker_binary_path());
     let paste_watch = paste_watch::PasteWatch::new();
@@ -136,6 +164,12 @@ fn main() {
                 menu_id::CANCEL_TASKS => commands.push(Command::CancelAllTasks),
                 menu_id::FLAG_BAD => commands.push(Command::FlagLastDictation(Uuid::new_v4())),
                 menu_id::PANEL => panel_ui::open(""),
+                menu_id::HISTORY => panel_ui::open("dictado"),
+                menu_id::SHORTCUT => panel_ui::open("config"),
+                menu_id::RESTART_WORKER => commands.push(Command::RestartWorker),
+                #[cfg(windows)]
+                other => desk.menu(other, &overlay, &mut model, now),
+                #[cfg(not(windows))]
                 _ => {}
             }
         }
@@ -148,6 +182,8 @@ fn main() {
                 }
                 SupervisorEvent::WorkerEvent(worker_event) => {
                     log_worker_event(&worker_event);
+                    #[cfg(windows)]
+                    desk.worker_event(&worker_event, now);
                     if let eva_ipc::WorkerToShell::AboutToPaste { in_ms, text, .. } = &worker_event {
                         paste_watch.watch(text.clone(), *in_ms);
                     }
@@ -166,6 +202,10 @@ fn main() {
         if let Some(choice) = overlay.take_choice() {
             commands.extend(model.choose(choice, now));
         }
+        #[cfg(windows)]
+        while let Some(event) = overlay.take_event() {
+            commands.extend(desk.island_event(event, &mut model, now));
+        }
         // "Copiar" on unpasted words: the whole text, to the clipboard.
         if let Some(text) = model.take_copy() {
             if let Err(e) = eva_macos::copy_text(&text) {
@@ -175,6 +215,9 @@ fn main() {
         commands.extend(model.tick(now));
         for notification in model.take_notifications() {
             notify(&notification.title, &notification.body);
+            if let Some(extras) = &mut extras {
+                extras.notice = Some(format!("{}: {}", notification.title, notification.body));
+            }
         }
 
         for outcome in paste_watch.outcomes() {
@@ -210,13 +253,20 @@ fn main() {
         if shown_overlay.is_some() {
             overlay.animate(started.elapsed().as_secs_f64());
         }
-        tray.update(&model.tray(now));
+        let view = model.tray(now);
+        #[cfg(windows)]
+        desk.tick(&view, &overlay, &mut extras, now);
+        tray.update(&view, extras.as_ref());
     });
 }
 
+/// The key shortcuts are made with: ⌘ on a Mac, Ctrl on Windows.
+const MAIN_MODIFIER: Modifiers = if cfg!(windows) { Modifiers::CONTROL } else { Modifiers::SUPER };
+
 /// Sets up the dictation key: `fn` through the flags monitor, or a
 /// combination through `global-hotkey`. A setting that does not parse falls
-/// back to `⌘⇧Space` and says so. Returns the combination (if that is what
+/// back to `⌘⇧Space` (`Ctrl + Mayús + Espacio` on Windows) and says so; so
+/// does one another program already took. Returns the combination (if that is what
 /// is bound), the channel the `fn` monitor sends on, and the monitor itself,
 /// which must stay alive.
 fn install_dictation_key(
@@ -225,10 +275,11 @@ fn install_dictation_key(
     notes: &mut Vec<String>,
 ) -> (Option<HotKey>, mpsc::Receiver<FnKeyEvent>, Option<FnKeyMonitor>) {
     let (fn_tx, fn_rx) = mpsc::channel();
-    let fallback = HotKey::new(Some(Modifiers::SUPER | Modifiers::SHIFT), Code::Space);
+    let fallback = HotKey::new(Some(MAIN_MODIFIER | Modifiers::SHIFT), Code::Space);
+    let fallback_name = hotkeys::label("cmd+shift+space");
 
     let key = hotkeys::parse_dictation(&config.hotkey.dictation).unwrap_or_else(|e| {
-        notes.push(format!("{e}; uso ⌘⇧Space."));
+        notes.push(format!("{e}; uso {fallback_name}."));
         DictationKey::Combo(fallback)
     });
 
@@ -241,13 +292,20 @@ fn install_dictation_key(
                 (None, fn_rx, Some(monitor))
             }
             None => {
-                notes.push("macOS no dejó escuchar la tecla fn; uso ⌘⇧Space.".to_string());
+                let key = hotkeys::label("fn");
+                notes.push(format!("El sistema no dejó escuchar la tecla {key}; uso {fallback_name}."));
                 (register_or_note(manager, fallback, "de dictado", notes), fn_rx, None)
             }
         },
         DictationKey::Combo(hotkey) => {
             tracing::info!(key = %config.hotkey.dictation, "tecla de dictado");
-            (register_or_note(manager, hotkey, "de dictado", notes), fn_rx, None)
+            let registered = register_or_note(manager, hotkey, "de dictado", notes).or_else(|| {
+                (hotkey != fallback && manager.register(fallback).is_ok()).then(|| {
+                    notes.push(format!("Mientras tanto, dicta con {fallback_name}."));
+                    fallback
+                })
+            });
+            (registered, fn_rx, None)
         }
     }
 }
@@ -297,8 +355,12 @@ impl ConfirmationKeys {
             })
         };
         ConfirmationKeys {
-            confirm: parse(&config.hotkey.confirm, "confirm", HotKey::new(Some(Modifiers::SUPER), Code::Enter)),
-            cancel: parse(&config.hotkey.cancel, "cancel", HotKey::new(Some(Modifiers::SUPER), Code::Escape)),
+            confirm: parse(&config.hotkey.confirm, "confirm", HotKey::new(Some(MAIN_MODIFIER), Code::Enter)),
+            cancel: parse(
+                &config.hotkey.cancel,
+                "cancel",
+                HotKey::new((!cfg!(windows)).then_some(Modifiers::SUPER), Code::Escape),
+            ),
             confirm_on: false,
             cancel_on: false,
         }
@@ -376,17 +438,31 @@ fn notify(title: &str, body: &str) {
     });
 }
 
-fn logs_dir() -> std::path::PathBuf {
-    dirs::home_dir().map_or_else(std::env::temp_dir, |h| h.join("Library/Logs/EVA01"))
-}
-
 fn worker_binary_path() -> std::path::PathBuf {
     // Both binaries are built into the same target directory, so the
     // worker sits right next to `eva-shell` — this holds for `cargo build`
     // and for a packaged app bundle laid out the same way.
     let mut path = std::env::current_exe().unwrap_or_else(|_| std::path::PathBuf::from("eva-shell"));
-    path.set_file_name("eva-worker");
+    path.set_file_name(format!("eva-worker{}", std::env::consts::EXE_SUFFIX));
     path
+}
+
+/// Whether this is the only EVA01 running. A second one would fight the first
+/// for the keys, so it says so and leaves. The app that is restarting itself
+/// waits for its previous self to go.
+#[cfg(windows)]
+fn only_one_running() -> bool {
+    let patience = if std::env::args().any(|a| a == panel_ui::RESTARTED) { 15 } else { 0 };
+    // One trying things out in a folder of its own is not in the way.
+    let own: String = std::env::var("EVA_SUPPORT_DIR")
+        .map(|dir| dir.chars().filter(char::is_ascii_alphanumeric).collect())
+        .unwrap_or_default();
+    if eva_macos::app::claim_single_instance(&format!("EVA01.Windows{own}"), Duration::from_secs(patience)) {
+        return true;
+    }
+    tracing::info!("ya hay un EVA01 abierto");
+    let _ = eva_macos::notification::show("EVA01", "Ya está abierto: búscalo junto al reloj.");
+    false
 }
 
 /// Reports a startup failure the shell cannot run without, then exits. Not a
@@ -399,7 +475,7 @@ fn fatal(message: &str) -> ! {
 }
 
 fn init_logging() {
-    let log_dir = logs_dir();
+    let log_dir = eva_config::logs_dir();
     let _ = std::fs::create_dir_all(&log_dir);
     let file_appender = tracing_appender::rolling::daily(&log_dir, "eva-shell.log");
     let (non_blocking, guard) = tracing_appender::non_blocking(file_appender);

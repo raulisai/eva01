@@ -18,6 +18,7 @@
 //! the worker that launched it (its pid and start time too), and an agent is
 //! only stopped when that worker no longer exists.
 
+use eva_process::Stop;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 use uuid::Uuid;
@@ -40,18 +41,11 @@ pub struct Process {
 }
 
 impl Process {
-    /// This worker. Asks `ps` once, synchronously: it is called while the
-    /// worker is being built.
+    /// This worker. Asked once, synchronously: it is called while the worker
+    /// is being built.
     pub fn current() -> Process {
         let pid = std::process::id();
-        let started = std::process::Command::new("ps")
-            .args(["-o", "lstart=", "-p", &pid.to_string()])
-            .output()
-            .ok()
-            .filter(|output| output.status.success())
-            .map(|output| String::from_utf8_lossy(&output.stdout).trim().to_string())
-            .unwrap_or_default();
-        Process { pid, started }
+        Process { pid, started: eva_process::start_time(pid).unwrap_or_default() }
     }
 
     /// Whether this very process is still running.
@@ -109,7 +103,7 @@ impl AgentLedger {
                 continue; // its worker is running and still in charge of it
             }
             if entry.agent.alive().await {
-                signal_group(entry.agent.pid, libc::SIGTERM);
+                eva_process::stop_tree(entry.agent.pid, Stop::Ask);
                 tokio::spawn(kill_if_still_there(entry.agent));
                 stopped += 1;
             }
@@ -137,37 +131,29 @@ fn read_entry(file: &Path) -> Option<Entry> {
 async fn kill_if_still_there(agent: Process) {
     tokio::time::sleep(GRACE).await;
     if agent.alive().await {
-        signal_group(agent.pid, libc::SIGKILL);
+        eva_process::stop_tree(agent.pid, Stop::Now);
     }
 }
 
-/// When process `pid` started, as `ps` reports it — `None` if there is no
-/// such process.
+/// When process `pid` started — `None` if there is no such process.
 async fn start_time(pid: u32) -> Option<String> {
-    let output =
-        tokio::process::Command::new("ps").args(["-o", "lstart=", "-p", &pid.to_string()]).output().await.ok()?;
-    let started = String::from_utf8_lossy(&output.stdout).trim().to_string();
-    (output.status.success() && !started.is_empty()).then_some(started)
-}
-
-fn signal_group(pid: u32, signal: libc::c_int) {
-    // SAFETY: plain signals to a process (group) whose identity was just
-    // checked against the ledger; failure (it already exited) is harmless.
-    unsafe {
-        libc::kill(-(pid as libc::pid_t), signal);
-        libc::kill(pid as libc::pid_t, signal);
-    }
+    tokio::task::spawn_blocking(move || eva_process::start_time(pid)).await.ok().flatten()
 }
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // tests are exempt from the workspace error-handling rule, see docs/ENGINEERING.md #2
 mod tests {
     use super::*;
-    use std::os::unix::process::CommandExt;
 
     /// A stand-in for an agent (or a worker): its own process group, like the real ones.
     fn process() -> std::process::Child {
-        std::process::Command::new("sleep").arg("60").process_group(0).spawn().expect("sleep starts")
+        #[cfg(unix)]
+        return {
+            use std::os::unix::process::CommandExt;
+            std::process::Command::new("sleep").arg("60").process_group(0).spawn().expect("sleep starts")
+        };
+        #[cfg(windows)]
+        crate::testkit::sleeping_process()
     }
 
     async fn identity(child: &std::process::Child) -> Process {

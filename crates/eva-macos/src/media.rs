@@ -8,8 +8,13 @@
 //! quiere controlar Spotify"); until it is granted the error says so.
 
 use crate::error::MacosError;
+#[cfg(target_os = "macos")]
 use std::process::{Command, Stdio};
+#[cfg(target_os = "macos")]
 use std::time::{Duration, Instant};
+
+#[cfg(windows)]
+pub use crate::windows::media::run;
 
 /// What to do with the music player.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -39,12 +44,14 @@ impl MediaCommand {
 }
 
 /// The two players it can drive.
+#[cfg(target_os = "macos")]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Player {
     Spotify,
     Music,
 }
 
+#[cfg(target_os = "macos")]
 impl Player {
     fn app(self) -> &'static str {
         match self {
@@ -56,7 +63,7 @@ impl Player {
 
 /// What a `Play` target is.
 #[derive(Debug, Clone, PartialEq, Eq)]
-enum Target {
+pub(crate) enum Target {
     /// A canonical `spotify:<kind>:<id>` link.
     Spotify(String),
     /// The name of a playlist in Apple Music.
@@ -70,7 +77,7 @@ fn is_spotify_id(id: &str) -> bool {
 }
 
 /// What `text` asks to play, or why it cannot be trusted into a script.
-fn target_of(text: &str) -> Result<Target, MacosError> {
+pub(crate) fn target_of(text: &str) -> Result<Target, MacosError> {
     let text = text.trim();
     let bad = |why: &str| MacosError::MediaFailed(format!("«{text}» no se puede reproducir: {why}"));
     if text.is_empty() || text.chars().any(char::is_control) || text.chars().count() > 120 {
@@ -99,12 +106,14 @@ fn target_of(text: &str) -> Result<Target, MacosError> {
 }
 
 /// `text` inside an AppleScript string literal.
+#[cfg(target_os = "macos")]
 fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 /// The AppleScript that does `command` with `player`. Pure, so it is tested
 /// without touching any app.
+#[cfg(target_os = "macos")]
 fn script_for(command: &MediaCommand, player: Player, target: Option<&Target>) -> String {
     let app = player.app();
     let body = match (command, target) {
@@ -118,11 +127,13 @@ fn script_for(command: &MediaCommand, player: Player, target: Option<&Target>) -
     format!("tell application \"{app}\" to {body}")
 }
 
+#[cfg(target_os = "macos")]
 fn is_running(app: &str) -> bool {
     crate::workspace::is_app_running(app)
 }
 
 /// Which player to drive, and what it should play.
+#[cfg(target_os = "macos")]
 fn plan(command: &MediaCommand) -> Result<(Player, Option<Target>), MacosError> {
     if let MediaCommand::Play(Some(text)) = command {
         let target = target_of(text)?;
@@ -143,6 +154,7 @@ fn plan(command: &MediaCommand) -> Result<(Player, Option<Target>), MacosError> 
 /// [`MacosError::MediaFailed`] when the target is not something playable, no
 /// player is open, or the app refuses (with the macOS permission problem said
 /// in plain words).
+#[cfg(target_os = "macos")]
 pub fn run(command: &MediaCommand) -> Result<(), MacosError> {
     let (player, target) = plan(command)?;
     if !is_running(player.app()) {
@@ -157,6 +169,7 @@ pub fn run(command: &MediaCommand) -> Result<(), MacosError> {
     osascript(&script_for(command, player, target.as_ref()), player.app())
 }
 
+#[cfg(target_os = "macos")]
 fn osascript(script: &str, app: &str) -> Result<(), MacosError> {
     let mut child = Command::new("osascript")
         .arg("-e")
@@ -189,6 +202,7 @@ fn osascript(script: &str, app: &str) -> Result<(), MacosError> {
 }
 
 /// What osascript said, in words for the user.
+#[cfg(target_os = "macos")]
 fn explain(stderr: &str, app: &str) -> String {
     if stderr.contains("-1743") || stderr.contains("Not authorized") {
         format!("macOS no dejó a EVA01 controlar {app}: actívalo en Ajustes → Privacidad y seguridad → Automatización")
@@ -230,6 +244,7 @@ mod tests {
         }
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_name_cannot_break_out_of_the_script() {
         let Target::Playlist(name) = target_of(r#"Chill" & (do shell script "rm -rf ~") & ""#).unwrap() else {
@@ -247,6 +262,7 @@ mod tests {
         assert!(target_of(&"x".repeat(200)).is_err());
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn each_command_is_the_script_the_apps_understand() {
         let uri = Target::Spotify("spotify:playlist:37i9dQZF1DXcBWIGoYBM5M".to_string());
@@ -269,6 +285,7 @@ mod tests {
         );
     }
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn the_permission_problem_is_said_in_plain_words() {
         assert!(explain("execution error: Not authorized to send Apple events to Spotify. (-1743)", "Spotify")

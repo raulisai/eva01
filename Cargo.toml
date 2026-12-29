@@ -5,13 +5,13 @@ resolver = "2"
 # §3) is bins/eva-shell, bins/eva-worker, and crates/{eva-text, eva-store,
 # eva-intent, eva-agents, eva-macos, eva-audio, eva-mcp, eva-ipc}.
 members = [
-    "bins/eva-windows",
     "crates/eva-ipc",
     "crates/eva-text",
     "crates/eva-store",
     "crates/eva-intent",
     "crates/eva-agents",
     "crates/eva-macos",
+    "crates/eva-process",
     "crates/eva-mcp",
     "crates/eva-audio",
     "crates/eva-config",
@@ -37,6 +37,7 @@ eva-store = { path = "crates/eva-store" }
 eva-intent = { path = "crates/eva-intent" }
 eva-agents = { path = "crates/eva-agents" }
 eva-macos = { path = "crates/eva-macos" }
+eva-process = { path = "crates/eva-process" }
 eva-audio = { path = "crates/eva-audio" }
 eva-mcp = { path = "crates/eva-mcp" }
 eva-ipc = { path = "crates/eva-ipc" }

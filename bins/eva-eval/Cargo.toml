@@ -9,7 +9,7 @@ eva-audio = { workspace = true }
 eva-text = { workspace = true }
 eva-intent = { workspace = true }
 clap = { version = "4", features = ["derive"] }
-transcribe-rs = { version = "0.3", features = ["whisper-cpp", "onnx"] }
+transcribe-rs = { version = "0.3", features = ["onnx"] }
 
 [dev-dependencies]
 tempfile = "3"

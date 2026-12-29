@@ -1,14 +1,19 @@
 name: Windows x64
 on:
   push:
-    branches: [windows]
+    branches: [main, windows]
   pull_request:
-    branches: [windows]
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - run: cargo test --locked -p eva-audio -p eva-config -p eva-intent -p eva-text -p eva-windows --lib --bins
-      - run: ./packaging/build-windows.ps1 -InstallModel
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      - run: ./packaging/build-windows.ps1

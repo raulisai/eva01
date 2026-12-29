@@ -8,7 +8,7 @@ use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy};
 use objc2_foundation::{NSDate, NSRunLoop};
 use std::time::Instant;
 
-fn main() {
+pub fn main() {
     let mtm = MainThreadMarker::new().expect("runs on the main thread");
     let app = NSApplication::sharedApplication(mtm);
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);

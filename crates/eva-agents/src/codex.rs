@@ -32,7 +32,7 @@
 
 use crate::event::AgentEvent;
 use crate::provider::{AgentError, AgentProvider, AgentTask, McpInjection, ProviderStatus, RunningAgent};
-use crate::stream::{detect_cli, launch};
+use crate::stream::{cli, detect_cli, launch};
 use async_trait::async_trait;
 use chrono::{Local, NaiveTime, TimeZone, Utc};
 use regex::Regex;
@@ -84,7 +84,7 @@ impl AgentProvider for CodexProvider {
         if failure != crate::failure::FailureKind::ModelRejected {
             return None;
         }
-        let output = Command::new(BINARY).args(["debug", "models"]).output().await.ok()?;
+        let output = cli(BINARY).args(["debug", "models"]).output().await.ok()?;
         let catalog = String::from_utf8_lossy(&output.stdout);
         let tried = self.model();
         let best = best_listed_model(&catalog, tried.as_deref())?;
@@ -136,7 +136,7 @@ fn best_listed_model(catalog_json: &str, except: Option<&str>) -> Option<String>
 /// fresh run and a resume) is unit-testable without spawning anything.
 /// `model`, when set, overrides the configured model for this run only.
 fn build_command(task: &AgentTask, model: Option<&str>) -> Command {
-    let mut command = Command::new(BINARY);
+    let mut command = cli(BINARY);
     command.arg("exec");
     if task.resume_session_id.is_some() {
         command.arg("resume");

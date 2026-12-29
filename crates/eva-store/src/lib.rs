@@ -99,6 +99,27 @@ impl Store {
         self.with_conn(|c| transcripts::recent(c, limit))
     }
 
+    /// See [`transcripts::import`].
+    pub fn import_transcript(
+        &self,
+        when: chrono::DateTime<chrono::Utc>,
+        raw: &str,
+        formatted: &str,
+        marked_bad: bool,
+    ) -> Result<(), StoreError> {
+        self.with_conn(|c| transcripts::import(c, when, raw, formatted, marked_bad))
+    }
+
+    /// See [`transcripts::delete`].
+    pub fn delete_transcript(&self, id: Uuid) -> Result<(), StoreError> {
+        self.with_conn(|c| transcripts::delete(c, id))
+    }
+
+    /// See [`transcripts::clear`].
+    pub fn clear_transcripts(&self) -> Result<usize, StoreError> {
+        self.with_conn(transcripts::clear)
+    }
+
     /// See [`transcripts::all_marked_bad`].
     pub fn transcripts_marked_bad(&self) -> Result<Vec<TranscriptRecord>, StoreError> {
         self.with_conn(transcripts::all_marked_bad)
@@ -369,5 +390,20 @@ mod tests {
         store.set_setting("shared", &42u32).expect("set_setting must succeed");
         let read_via_clone: Option<u32> = cloned.get_setting("shared").expect("get_setting must succeed");
         assert_eq!(read_via_clone, Some(42));
+    }
+
+    #[test]
+    fn a_dictation_can_be_forgotten_alone_or_with_all_the_others() {
+        let store = Store::open_in_memory().unwrap();
+        let first = store.save_transcript("a", "a", "A").unwrap();
+        store.mark_transcript_bad(first).unwrap();
+        store.save_transcript("b", "b", "B").unwrap();
+        store.save_transcript("c", "c", "C").unwrap();
+
+        store.delete_transcript(first).unwrap();
+        assert!(matches!(store.delete_transcript(first), Err(StoreError::NotFound(_))));
+        assert_eq!(store.recent_transcripts(10).unwrap().len(), 2);
+        assert_eq!(store.clear_transcripts().unwrap(), 2);
+        assert!(store.recent_transcripts(10).unwrap().is_empty());
     }
 }

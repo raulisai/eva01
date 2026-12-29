@@ -631,13 +631,7 @@ mod tests {
         assert!(accepted
             .iter()
             .any(|e| matches!(e, WorkerToShell::StateChanged { state: WorkerState::Done(true), .. })));
-        assert_eq!(
-            rig.desktop.calls(),
-            vec![Call::OpenUrl(
-                "macappstore://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?q=Photoshop&media=software"
-                    .to_string()
-            )]
-        );
+        assert_eq!(rig.desktop.calls(), vec![Call::OpenUrl(eva_mcp::app_store_search_url("Photoshop").to_string())]);
     }
 
     #[tokio::test]
@@ -661,24 +655,7 @@ mod tests {
 
     /// A fake local model that always answers `content`.
     fn fake_model(content: &'static str) -> String {
-        use std::io::{Read, Write};
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/v1", listener.local_addr().unwrap());
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { return };
-                let _ = stream.read(&mut [0u8; 8192]);
-                let payload = serde_json::json!({"choices": [{"message": {"content": content}}]}).to_string();
-                let _ = stream.write_all(
-                    format!(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
-                        payload.len()
-                    )
-                    .as_bytes(),
-                );
-            }
-        });
-        url
+        crate::testkit::model_server(serde_json::json!({"choices": [{"message": {"content": content}}]}))
     }
 
     #[tokio::test]

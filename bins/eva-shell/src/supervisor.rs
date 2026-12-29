@@ -128,7 +128,7 @@ fn supervisor_loop(
     let mut attempt: u32 = 0;
 
     loop {
-        let spawn_result = Command::new(&binary)
+        let spawn_result = eva_process::hide_window(&mut Command::new(&binary))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit()) // eva-worker's own tracing goes to its log file, not here; inherited stderr is just a dev-time convenience
@@ -240,6 +240,23 @@ fn report_restart_and_wait(from_worker_tx: &Sender<SupervisorEvent>, attempt: &m
 mod tests {
     use super::*;
 
+    /// A program that ends well at once, whatever it is asked.
+    fn quick() -> PathBuf {
+        PathBuf::from(if cfg!(windows) { r"C:\Windows\System32\hostname.exe" } else { "/usr/bin/true" })
+    }
+
+    /// One that stays, silent: `sort` waits for input that never ends; on a
+    /// Mac, a script that sleeps. Second, whether it is a file to remove.
+    fn silent() -> (PathBuf, bool) {
+        if cfg!(windows) {
+            return (PathBuf::from(r"C:\Windows\System32\sort.exe"), false);
+        }
+        let script = std::env::temp_dir().join(format!("eva-worker-colgado-{}", std::process::id()));
+        std::fs::write(&script, "#!/bin/sh\nexec sleep 60\n").unwrap();
+        std::process::Command::new("chmod").arg("+x").arg(&script).status().unwrap();
+        (script, true)
+    }
+
     #[test]
     fn backoff_grows_exponentially_then_caps() {
         assert_eq!(backoff_for_attempt(0), Duration::from_secs(1));
@@ -267,13 +284,13 @@ mod tests {
 
     #[test]
     fn an_unprompted_clean_exit_is_still_restarted_not_mistaken_for_shutdown() {
-        // `/usr/bin/true` exits(0) instantly, every time, forever — the
+        // `quick` exits(0) instantly, every time, forever — the
         // worst case for the bug this test guards against: without the
         // `shutdown_requested` flag, a clean exit the loop never asked for
         // would look identical to a deliberate shutdown and the loop would
         // stop restarting it, which is exactly the silent-death mode
         // `docs/PLAN.md` §3.3 exists to prevent.
-        let supervisor = Supervisor::spawn(PathBuf::from("/usr/bin/true"));
+        let supervisor = Supervisor::spawn(quick());
 
         // Backoff grows 2s, 4s, 8s… after the first (near-instant) restart,
         // so the window to reliably observe a second one needs real margin.
@@ -290,10 +307,8 @@ mod tests {
 
     #[test]
     fn a_worker_that_hangs_is_killed_on_request_and_started_again() {
-        // `sleep` stands in for a worker whose loop is stuck: alive, silent.
-        let script = std::env::temp_dir().join(format!("eva-worker-colgado-{}", std::process::id()));
-        std::fs::write(&script, "#!/bin/sh\nexec sleep 60\n").unwrap();
-        std::process::Command::new("chmod").arg("+x").arg(&script).status().unwrap();
+        // It stands in for a worker whose loop is stuck: alive, silent.
+        let (script, temporary) = silent();
         let supervisor = Supervisor::spawn(script.clone());
         std::thread::sleep(Duration::from_millis(300));
         assert!(supervisor.try_recv().is_none(), "a live worker is left alone");
@@ -308,13 +323,15 @@ mod tests {
         }
         supervisor.send(ShellToWorker::Shutdown);
         supervisor.restart_worker();
-        let _ = std::fs::remove_file(&script);
+        if temporary {
+            let _ = std::fs::remove_file(&script);
+        }
         assert!(restarted, "the stuck worker must be killed and a new one started");
     }
 
     #[test]
     fn sending_shutdown_eventually_stops_the_restart_loop() {
-        let supervisor = Supervisor::spawn(PathBuf::from("/usr/bin/true"));
+        let supervisor = Supervisor::spawn(quick());
 
         // Let it restart at least once un-shut-down, to prove the loop was
         // actually running before asking it to stop.
@@ -329,7 +346,7 @@ mod tests {
         supervisor.send(ShellToWorker::Shutdown);
 
         // The loop checks `shutdown_requested` right after the *current*
-        // child exits, and `/usr/bin/true` exits near-instantly, so it
+        // child exits, and `quick` exits near-instantly, so it
         // should observe the flag and return within a couple of backoff
         // cycles at most — well under 3s even at this schedule's slowest.
         std::thread::sleep(Duration::from_secs(3));

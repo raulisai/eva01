@@ -38,6 +38,22 @@ pub fn save(conn: &Connection, raw: &str, pre_formatted: &str, formatted: &str) 
     Ok(id)
 }
 
+/// Saves a transcript of another time (brought from an earlier version).
+pub fn import(
+    conn: &Connection,
+    when: DateTime<Utc>,
+    raw: &str,
+    formatted: &str,
+    marked_bad: bool,
+) -> Result<(), StoreError> {
+    conn.execute(
+        "INSERT INTO transcripts (id, created_at, raw, pre_formatted, formatted, marked_bad)
+         VALUES (?1, ?2, ?3, ?3, ?4, ?5)",
+        params![Uuid::new_v4().to_string(), when.to_rfc3339(), raw, formatted, marked_bad],
+    )?;
+    Ok(())
+}
+
 /// Flags a transcript as a failure case for the eval corpus.
 ///
 /// # Errors
@@ -77,6 +93,25 @@ pub fn prune_unflagged_before(conn: &Connection, cutoff: DateTime<Utc>) -> Resul
     let deleted =
         conn.execute("DELETE FROM transcripts WHERE marked_bad = 0 AND created_at < ?1", params![cutoff.to_rfc3339()])?;
     Ok(deleted)
+}
+
+/// Forgets one transcript and what was reported of it.
+///
+/// # Errors
+/// Returns [`StoreError::NotFound`] if `id` does not match any saved transcript.
+pub fn delete(conn: &Connection, id: Uuid) -> Result<(), StoreError> {
+    let id = id.to_string();
+    conn.execute("DELETE FROM feedback WHERE transcript_id = ?1", params![id])?;
+    if conn.execute("DELETE FROM transcripts WHERE id = ?1", params![id])? == 0 {
+        return Err(StoreError::NotFound(id));
+    }
+    Ok(())
+}
+
+/// Forgets every transcript, flagged or not. Returns how many there were.
+pub fn clear(conn: &Connection) -> Result<usize, StoreError> {
+    conn.execute("DELETE FROM feedback", [])?;
+    Ok(conn.execute("DELETE FROM transcripts", [])?)
 }
 
 /// How many transcripts were flagged as wrong since `since` — the "retrabajos"

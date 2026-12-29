@@ -225,7 +225,9 @@ impl Doing {
                 doing(now, "Tarea enviada".to_string(), Icon::Symbol("sparkles"))
             }
             "ask" => doing("Pensando la respuesta".to_string(), "Respondido".to_string(), Icon::Symbol("bubble.left")),
-            "end_conversation" => doing("Hasta luego".to_string(), "Hasta luego".to_string(), Icon::Symbol("hand.wave")),
+            "end_conversation" => {
+                doing("Hasta luego".to_string(), "Hasta luego".to_string(), Icon::Symbol("hand.wave"))
+            }
             "dictation" => Some(Doing {
                 now: "Escribiendo".to_string(),
                 done: "Listo".to_string(),
@@ -353,6 +355,23 @@ impl ShellModel {
         self.recording = Some(request_id);
         self.track(request_id, Phase::Listening, now);
         vec![Command::StartRecording(request_id)]
+    }
+
+    /// A click on the pill: starts a dictation, or ends the one in progress
+    /// (EVA's own listening included).
+    #[cfg_attr(not(windows), allow(dead_code))] // the Mac's island only has buttons
+    pub fn toggle(&mut self, now: Instant, request_id: Uuid) -> Vec<Command> {
+        if self.recording.is_none() {
+            return self.press(now, request_id);
+        }
+        self.listening_alone = false;
+        self.release(now)
+    }
+
+    /// Says something on the island for a moment.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub fn say(&mut self, now: Instant, text: &str, tone: Tone) {
+        self.set_notice(now, text, tone, COPIED_NOTICE);
     }
 
     /// The dictation key came up. Stops the recording, if one is running.
@@ -946,9 +965,13 @@ fn startup_problems(report: &eva_ipc::HealthReport) -> Vec<String> {
     let mut problems = Vec::new();
     if !report.stt_model_loaded {
         problems.push(
-            "Falta el modelo de voz, así que no puedo dictar. Instálalo con «eva model install» \
-             (el comando está en EVA01.app/Contents/MacOS)."
-                .to_string(),
+            if cfg!(windows) {
+                "Falta el modelo de voz, así que no puedo dictar. Abre el panel → Doctor → «Instalar modelo de voz»."
+            } else {
+                "Falta el modelo de voz, así que no puedo dictar. Instálalo con «eva model install» \
+                 (el comando está en EVA01.app/Contents/MacOS)."
+            }
+            .to_string(),
         );
     }
     if !report.store_ok {
@@ -1447,7 +1470,7 @@ mod tests {
 
         let notifications = model.take_notifications();
         assert_eq!(notifications.len(), 1);
-        assert!(notifications[0].body.contains("eva model install"), "{}", notifications[0].body);
+        assert!(notifications[0].body.contains("Falta el modelo de voz"), "{}", notifications[0].body);
         assert!(notifications[0].body.contains("hotkey.dictaton"), "{}", notifications[0].body);
     }
 
@@ -2082,5 +2105,15 @@ mod tests {
         assert_eq!(text(&model).as_deref(), Some("¿Algo más?"));
         model.worker_event(t0 + secs(1), WorkerToShell::FollowUp { request_id: Uuid::new_v4(), secs: 0 });
         assert_eq!(model.overlay(), None);
+    }
+
+    #[test]
+    fn a_click_on_the_pill_starts_a_dictation_and_the_next_one_ends_it() {
+        let t0 = Instant::now();
+        let mut model = ready_model(t0);
+        let id = Uuid::new_v4();
+        assert_eq!(model.toggle(t0, id), vec![Command::StartRecording(id)]);
+        assert_eq!(model.toggle(t0 + secs(2), Uuid::new_v4()), vec![Command::StopRecording(id)]);
+        assert_eq!(model.toggle(t0 + secs(2), Uuid::new_v4()).len(), 1, "the next one can start at once");
     }
 }

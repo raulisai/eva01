@@ -20,7 +20,7 @@ mod paths;
 mod policy;
 mod projects;
 
-pub use paths::{expand_home, support_dir};
+pub use paths::{expand_home, logs_dir, support_dir};
 pub use policy::{ActionKind, GatewayConfig, Origin, Policy};
 pub use projects::{is_too_broad, Project, ProjectIndex, Resolution};
 
@@ -77,7 +77,8 @@ impl Default for WakeWord {
 pub struct HotkeyConfig {
     /// `"fn"` to hold the Fn/Globe key, or a combination such as
     /// `"cmd+shift+space"` or `"alt+space"`. Combinations are pressed and
-    /// held, like Fn.
+    /// held, like Fn. No PC keyboard tells Windows about its Fn key, so there
+    /// `"fn"` means the right Ctrl.
     pub dictation: String,
     /// The key that answers a confirmation prompt with "yes", pressed while
     /// the prompt is on screen (never by voice — `docs/PLAN.md` §6).
@@ -94,12 +95,42 @@ pub struct HotkeyConfig {
 impl Default for HotkeyConfig {
     fn default() -> Self {
         HotkeyConfig {
-            dictation: "fn".to_string(),
-            confirm: "cmd+return".to_string(),
-            cancel: "cmd+escape".to_string(),
-            flag_bad: "ctrl+alt+cmd+m".to_string(),
+            dictation: if cfg!(windows) { "alt+space" } else { "fn" }.to_string(),
+            confirm: if cfg!(windows) { "ctrl+return" } else { "cmd+return" }.to_string(),
+            // Windows keeps Ctrl+Esc for the Start menu. Esc alone is only
+            // taken while there is something to cancel.
+            cancel: if cfg!(windows) { "escape" } else { "cmd+escape" }.to_string(),
+            flag_bad: if cfg!(windows) { "ctrl+alt+shift+m" } else { "ctrl+alt+cmd+m" }.to_string(),
         }
     }
+}
+
+/// Whether the config file at `path` chooses the dictation key itself.
+fn names_dictation_key(path: &Path) -> bool {
+    let table = std::fs::read_to_string(path).ok().and_then(|text| text.parse::<toml::Table>().ok());
+    table.is_some_and(|table| table.get("hotkey").and_then(|hotkey| hotkey.get("dictation")).is_some())
+}
+
+/// The shortcut the first Windows version kept in `shortcut.txt`: a sum of
+/// modifiers (1 Alt, 2 Ctrl, 4 Shift) and a virtual-key code.
+fn previous_shortcut(text: &str) -> Option<String> {
+    let (modifiers, key) = text.trim().split_once(' ')?;
+    let (modifiers, key): (u8, u8) = (modifiers.parse().ok()?, key.parse().ok()?);
+    let key = match key {
+        32 => "space".to_string(),
+        b'A'..=b'Z' => char::from(key).to_ascii_lowercase().to_string(),
+        112..=122 => format!("f{}", key - 111),
+        _ => return None,
+    };
+    let held = [(2, "ctrl+"), (1, "alt+"), (4, "shift+")];
+    Some(held.iter().filter(|(bit, _)| modifiers & bit != 0).map(|(_, name)| *name).collect::<String>() + &key)
+}
+
+/// Whether `spec` names the one key that is held on its own, without a
+/// combination: fn / 🌐 on a Mac, the right Ctrl on Windows (whose keyboards
+/// keep fn to themselves). Either system understands the other's name.
+pub fn is_hold_key(spec: &str) -> bool {
+    matches!(spec.trim().to_lowercase().as_str(), "fn" | "globe" | "🌐" | "rctrl" | "ctrl derecho")
 }
 
 /// Where the speech-to-text model lives.
@@ -457,6 +488,9 @@ impl Config {
     /// setting, its default, and a line on what it does — the config's own
     /// documentation, where the person editing it will actually look.
     pub fn template() -> &'static str {
+        #[cfg(windows)]
+        return include_str!("config.template.windows.toml");
+        #[cfg(not(windows))]
         include_str!("config.template.toml")
     }
 
@@ -501,6 +535,12 @@ impl Config {
         };
         let mut config = config;
         if let Some(dir) = path.parent() {
+            if cfg!(windows) && !names_dictation_key(path) {
+                let previous = std::fs::read_to_string(dir.join("shortcut.txt")).ok();
+                if let Some(combo) = previous.as_deref().and_then(previous_shortcut) {
+                    config.hotkey.dictation = combo;
+                }
+            }
             warnings.extend(config.load_command_files(&dir.join(COMMANDS_DIR)));
         }
         warnings.extend(config.validate());
@@ -626,7 +666,7 @@ mod tests {
     fn a_partial_file_overrides_only_what_it_names() {
         let config = Config::parse("[hotkey]\ndictation = \"alt+space\"\n\n[agents]\nworktree = false").expect("valid");
         assert_eq!(config.hotkey.dictation, "alt+space");
-        assert_eq!(config.hotkey.confirm, "cmd+return", "untouched fields keep their defaults");
+        assert_eq!(config.hotkey.confirm, HotkeyConfig::default().confirm, "untouched fields keep their defaults");
         assert!(!config.agents.worktree);
         assert_eq!(config.agents.priority, vec!["codex", "claude_code"]);
     }
@@ -635,7 +675,7 @@ mod tests {
     fn defaults_match_the_plan() {
         let config = Config::default();
         assert_eq!(config.wake_word.0, "Adán");
-        assert_eq!(config.hotkey.dictation, "fn");
+        assert_eq!(config.hotkey, HotkeyConfig::default());
         assert!(config.agents.worktree, "docs/PLAN.md fase 6: worktree por defecto");
         assert!(!config.remote.enabled, "docs/PLAN.md §6: nothing leaves the machine by default");
         assert_eq!(config.stt.language, "es");
@@ -839,5 +879,27 @@ mod tests {
             loaded.warnings
         );
         assert_eq!(loaded.warnings.len(), 2, "{:?}", loaded.warnings);
+    }
+
+    #[test]
+    fn the_shortcut_of_the_first_windows_version_is_understood() {
+        assert_eq!(previous_shortcut("1 32"), Some("alt+space".into()));
+        assert_eq!(previous_shortcut("6 68\r\n"), Some("ctrl+shift+d".into()));
+        assert_eq!(previous_shortcut("0 119"), Some("f8".into()));
+        assert_eq!(previous_shortcut("0 9"), None);
+        assert_eq!(previous_shortcut(""), None);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn the_previous_shortcut_is_kept_until_the_config_names_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(dir.path().join("shortcut.txt"), "0 119").unwrap();
+        assert_eq!(Config::load_from(&path).config.hotkey.dictation, "f8");
+        std::fs::write(&path, "[stt]\nlanguage = \"es\"\n").unwrap();
+        assert_eq!(Config::load_from(&path).config.hotkey.dictation, "f8");
+        std::fs::write(&path, "[hotkey]\ndictation = \"alt+space\"\n").unwrap();
+        assert_eq!(Config::load_from(&path).config.hotkey.dictation, "alt+space");
     }
 }

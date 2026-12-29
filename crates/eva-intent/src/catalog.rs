@@ -26,7 +26,11 @@ pub const BUILTINS: &[Builtin] = &[
     },
     Builtin {
         say: "cierra <app>",
-        does: "cierra una aplicación (pide confirmación; Finder y el escritorio están protegidos)",
+        does: if cfg!(windows) {
+            "cierra una aplicación (pide confirmación; el Explorador y el escritorio están protegidos)"
+        } else {
+            "cierra una aplicación (pide confirmación; Finder y el escritorio están protegidos)"
+        },
         example: "cierra Spotify",
         kind: "close_app",
     },
@@ -44,7 +48,11 @@ pub const BUILTINS: &[Builtin] = &[
     },
     Builtin {
         say: "abre <app que no tienes>",
-        does: "avisa de que no está instalada y ofrece buscarla en la App Store",
+        does: if cfg!(windows) {
+            "avisa de que no está instalada y ofrece buscarla en Microsoft Store"
+        } else {
+            "avisa de que no está instalada y ofrece buscarla en la App Store"
+        },
         example: "abre Photoshop",
         kind: "app_not_found",
     },
@@ -68,7 +76,11 @@ pub const BUILTINS: &[Builtin] = &[
     },
     Builtin {
         say: "pausa la música / siguiente canción / canción anterior / dale play",
-        does: "controla Spotify o Música, la que esté abierta (la primera vez macOS pide permiso de Automatización)",
+        does: if cfg!(windows) {
+            "controla lo que esté sonando: Spotify, el navegador, el reproductor…"
+        } else {
+            "controla Spotify o Música, la que esté abierta (la primera vez macOS pide permiso de Automatización)"
+        },
         example: "siguiente canción",
         kind: "media",
     },

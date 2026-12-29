@@ -39,6 +39,8 @@ fn dispatch(route: &str, body: &Value) -> Result<Value, String> {
         "overview" => overview(),
         "history" => history(body),
         "history.flag" => flag(body),
+        "history.delete" => history_delete(body),
+        "history.clear" => history_clear(),
         "feedback.get" => feedback_get(body),
         "feedback.analyze" => feedback_analyze(body),
         "feedback.save" => feedback_save(body),
@@ -231,6 +233,25 @@ fn history(body: &Value) -> Result<Value, String> {
     Ok(json!({ "records": rows, "saving": Config::load().config.history.save_transcripts }))
 }
 
+/// Forgets one dictation: its text, what was reported of it, and its audio.
+fn history_delete(body: &Value) -> Result<Value, String> {
+    let id = uuid_of(body, "id")?;
+    store()?.delete_transcript(id).map_err(|e| e.to_string())?;
+    let _ = std::fs::remove_file(harvest_dir().join(format!("{id}.wav")));
+    Ok(json!({ "deleted": true }))
+}
+
+/// Forgets every dictation in the history, and the audio of the reported ones.
+fn history_clear() -> Result<Value, String> {
+    let store = store()?;
+    let flagged = store.transcripts_marked_bad().map_err(|e| e.to_string())?;
+    let deleted = store.clear_transcripts().map_err(|e| e.to_string())?;
+    for record in flagged {
+        let _ = std::fs::remove_file(harvest_dir().join(format!("{}.wav", record.id)));
+    }
+    Ok(json!({ "deleted": deleted }))
+}
+
 fn flag(body: &Value) -> Result<Value, String> {
     let id = uuid_of(body, "id")?;
     store()?.mark_transcript_bad(id).map_err(|e| e.to_string())?;
@@ -421,6 +442,7 @@ fn models() -> Result<Value, String> {
             "language": config.stt.language, "padding": config.stt.padding,
         },
         "formatter": {
+            "windows": cfg!(windows),
             "apple_intelligence": eva_text::AppleIntelligenceFormatter::new().is_some(),
             "remote": { "enabled": config.remote.enabled, "model": config.remote.model, "base_url": config.remote.base_url, "use_for": config.remote.use_for },
         },
@@ -485,7 +507,7 @@ fn resolver_test(body: &Value) -> Result<Value, String> {
     }
     let config = Config::load().config;
     let resolver = eva_text::AppResolver::new(&config.resolver.base_url, &config.resolver.model)
-        .ok_or("la dirección del resolvedor no es de este Mac")?;
+        .ok_or("la dirección del resolvedor no es de este equipo")?;
     let apps = eva_macos::installed_apps();
     let started = std::time::Instant::now();
     let answer = resolver.resolve(heard, &apps);
@@ -1251,7 +1273,9 @@ fn config_set(body: &Value) -> Result<Value, String> {
 
     if let Some(url) = changes.get("resolver.base_url").and_then(Value::as_str) {
         if eva_text::AppResolver::new(url, "").is_none() {
-            return Err("solo se aceptan direcciones de este Mac: http://127.0.0.1:… o http://localhost:…".to_string());
+            return Err(
+                "solo se aceptan direcciones de este equipo: http://127.0.0.1:… o http://localhost:…".to_string()
+            );
         }
     }
     for (key, input) in changes {

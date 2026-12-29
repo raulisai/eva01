@@ -299,7 +299,12 @@ async fn deliver(ctx: &Arc<WorkerContext>, request_id: Uuid, text: String) {
         }
         Ok(Ok(Delivery::CopiedInstead)) => ctx.events.fail(
             request_id,
-            "hay un campo de contraseña activo y macOS no deja pegar aquí; el texto quedó en el portapapeles",
+            if cfg!(windows) {
+                "aquí no se puede pegar (es una contraseña o un programa abierto como administrador); \
+                 el texto quedó en el portapapeles"
+            } else {
+                "hay un campo de contraseña activo y macOS no deja pegar aquí; el texto quedó en el portapapeles"
+            },
         ),
         Ok(Err(e)) => {
             // Nothing was pasted and nothing may be on the clipboard: keep the words.
@@ -423,6 +428,9 @@ pub async fn edit_selection(
 
 fn explain_rewrite_failure(error: &FormatError) -> String {
     match error {
+        FormatError::Unavailable(_) if cfg!(windows) => {
+            "editar por voz necesita el modelo local: abre Ollama y revisa Modelos en el panel".to_string()
+        }
         FormatError::Unavailable(_) => {
             "editar por voz necesita Apple Intelligence (o un modelo remoto configurado en [remote])".to_string()
         }
@@ -435,6 +443,9 @@ fn explain_rewrite_failure(error: &FormatError) -> String {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // tests are exempt from the workspace error-handling rule, see docs/ENGINEERING.md #2
 mod tests {
     use super::*;
+
+    /// What the message about a missing editing model names.
+    const EDITOR_NEEDED: &str = if cfg!(windows) { "Ollama" } else { "Apple Intelligence" };
     use crate::testkit::Rig;
     use eva_ipc::ShellToWorker;
     use eva_macos::RunningAppInfo;
@@ -512,24 +523,7 @@ mod tests {
 
     /// A fake Ollama on localhost that answers every chat with `content`.
     fn fake_ollama(content: &'static str) -> String {
-        use std::io::{Read, Write};
-        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let url = format!("http://{}/v1", listener.local_addr().unwrap());
-        std::thread::spawn(move || {
-            for stream in listener.incoming() {
-                let Ok(mut stream) = stream else { return };
-                let _ = stream.read(&mut [0u8; 16384]);
-                let payload = serde_json::json!({ "message": { "content": content } }).to_string();
-                let _ = stream.write_all(
-                    format!(
-                        "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}",
-                        payload.len()
-                    )
-                    .as_bytes(),
-                );
-            }
-        });
-        url
+        crate::testkit::model_server(serde_json::json!({ "message": { "content": content } }))
     }
 
     #[tokio::test]
@@ -787,7 +781,7 @@ mod tests {
         assert_eq!(rig.desktop.calls(), vec![Call::SelectedText], "the selection must not be touched");
         assert!(events
             .iter()
-            .any(|e| matches!(e, WorkerToShell::Error { message, .. } if message.contains("Apple Intelligence"))));
+            .any(|e| matches!(e, WorkerToShell::Error { message, .. } if message.contains(EDITOR_NEEDED))));
     }
 
     #[tokio::test]
@@ -813,7 +807,7 @@ mod tests {
 
     #[test]
     fn rewrite_failures_are_explained_in_words_the_user_can_act_on() {
-        assert!(explain_rewrite_failure(&FormatError::Unavailable("x".into())).contains("Apple Intelligence"));
+        assert!(explain_rewrite_failure(&FormatError::Unavailable("x".into())).contains(EDITOR_NEEDED));
         assert!(explain_rewrite_failure(&FormatError::InvalidOutput("x".into())).contains("no toqué"));
         assert!(explain_rewrite_failure(&FormatError::Timeout(std::time::Duration::from_secs(6))).contains("no toqué"));
     }

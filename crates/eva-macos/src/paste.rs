@@ -213,9 +213,14 @@ pub fn copy_text(text: &str) -> Result<(), MacosError> {
     SystemPasteboard.write_string(text)
 }
 
+#[cfg(windows)]
+pub use crate::windows::clipboard::{SystemKeystrokeSynthesizer, SystemPasteboard};
+
 /// The real `NSPasteboard`-backed [`Pasteboard`].
+#[cfg(target_os = "macos")]
 pub struct SystemPasteboard;
 
+#[cfg(target_os = "macos")]
 impl Pasteboard for SystemPasteboard {
     fn snapshot(&self) -> ClipboardSnapshot {
         snapshot_of(&objc2_app_kit::NSPasteboard::generalPasteboard())
@@ -255,6 +260,7 @@ impl Pasteboard for SystemPasteboard {
 }
 
 /// Every item on `pasteboard`, in every type it offers.
+#[cfg(target_os = "macos")]
 fn snapshot_of(pasteboard: &objc2_app_kit::NSPasteboard) -> ClipboardSnapshot {
     let mut total = 0usize;
     let mut items = Vec::new();
@@ -279,6 +285,7 @@ fn snapshot_of(pasteboard: &objc2_app_kit::NSPasteboard) -> ClipboardSnapshot {
 }
 
 /// Replaces what `pasteboard` holds with `snapshot`, one item per item.
+#[cfg(target_os = "macos")]
 fn restore_into(pasteboard: &objc2_app_kit::NSPasteboard, snapshot: &ClipboardSnapshot) -> Result<(), MacosError> {
     use objc2::runtime::ProtocolObject;
     use objc2_app_kit::{NSPasteboardItem, NSPasteboardWriting};
@@ -304,14 +311,18 @@ fn restore_into(pasteboard: &objc2_app_kit::NSPasteboard, snapshot: &ClipboardSn
 }
 
 /// The real `CGEvent`-backed [`KeystrokeSynthesizer`].
+#[cfg(target_os = "macos")]
 pub struct SystemKeystrokeSynthesizer;
 
 /// Virtual keycodes on a US keyboard layout (`kVK_ANSI_V` / `kVK_ANSI_C` in
 /// Apple's `Carbon/HIToolbox/Events.h` — stable, publicly documented
 /// constants, not something guessed at).
+#[cfg(target_os = "macos")]
 const VIRTUAL_KEYCODE_V: u16 = 0x09;
+#[cfg(target_os = "macos")]
 const VIRTUAL_KEYCODE_C: u16 = 0x08;
 
+#[cfg(target_os = "macos")]
 impl KeystrokeSynthesizer for SystemKeystrokeSynthesizer {
     fn synthesize_cmd_v(&self) -> Result<(), MacosError> {
         post_cmd_key(VIRTUAL_KEYCODE_V)
@@ -323,6 +334,7 @@ impl KeystrokeSynthesizer for SystemKeystrokeSynthesizer {
 }
 
 /// Posts Cmd + `keycode`, key-down then key-up, to the session event tap.
+#[cfg(target_os = "macos")]
 fn post_cmd_key(keycode: u16) -> Result<(), MacosError> {
     use objc2_core_graphics::{CGEvent, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation};
 
@@ -658,6 +670,7 @@ mod tests {
     // clipboard content wherever focus happens to be (a multi-line clipboard
     // value ending in a newline would be *executed* if focus is a terminal).
 
+    #[cfg(target_os = "macos")]
     #[test]
     fn a_real_pasteboard_round_trips_pictures_files_and_rich_text() {
         // A private pasteboard of its own: the real AppKit path, without

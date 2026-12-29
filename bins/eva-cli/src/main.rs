@@ -121,7 +121,7 @@ enum Command {
 enum CommandsAction {
     /// Las órdenes integradas y las tuyas (es lo que hace `eva commands` a secas).
     List,
-    /// Las aplicaciones detectadas en este Mac y cómo decir cada una.
+    /// Las aplicaciones detectadas en este equipo y cómo decir cada una.
     Apps,
     /// Dónde poner tus órdenes (carpeta `commands/`); la crea con un ejemplo si no existe.
     Path,
@@ -156,7 +156,7 @@ enum ModelAction {
         #[arg(long)]
         force: bool,
     },
-    /// Carga el modelo y transcribe una frase dicha por macOS.
+    /// Carga el modelo y transcribe una frase dicha por el sistema.
     Verify {
         /// El modelo a probar; sin nombre, el que EVA01 usaría.
         id: Option<String>,
@@ -273,18 +273,27 @@ fn config(action: &ConfigAction) -> i32 {
                 eprintln!("no se pudo crear {}: {e}", loaded.path.display());
                 return 1;
             }
-            match std::process::Command::new("open").arg(&loaded.path).status() {
-                Ok(status) if status.success() => {
+            match open_in_editor(&loaded.path) {
+                true => {
                     println!("{}", loaded.path.display());
                     0
                 }
-                _ => {
+                false => {
                     eprintln!("no se pudo abrir el editor; el archivo está en {}", loaded.path.display());
                     1
                 }
             }
         }
     }
+}
+
+/// Opens a text file in whatever the user edits those with.
+fn open_in_editor(path: &std::path::Path) -> bool {
+    // Windows has no program of its own for `.toml`: Notepad always works.
+    if cfg!(windows) {
+        return std::process::Command::new("notepad.exe").arg(path).spawn().is_ok();
+    }
+    std::process::Command::new("open").arg(path).status().is_ok_and(|status| status.success())
 }
 
 /// `eva history`: the recent dictations, straight from the database — the same

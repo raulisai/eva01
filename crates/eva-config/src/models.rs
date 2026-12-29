@@ -133,7 +133,20 @@ pub fn find(id: &str) -> Option<&'static ModelSpec> {
 
 /// Where model `id` lives inside `support`.
 pub fn model_dir(support: &Path, id: &str) -> PathBuf {
-    support.join("models").join(id)
+    let standard = support.join("models").join(id);
+    match bundled_dir(id) {
+        Some(bundled) if !looks_like_canary(&standard) => bundled,
+        _ => standard,
+    }
+}
+
+/// The model the Windows installer left beside the program, if it did.
+fn bundled_dir(id: &str) -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return None;
+    }
+    let dir = std::env::current_exe().ok()?.parent()?.join("models").join(id);
+    looks_like_canary(&dir).then_some(dir)
 }
 
 /// Which speech model to load.

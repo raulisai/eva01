@@ -326,3 +326,39 @@ pub fn registry_of(providers: &[&Arc<eva_agents::mock::MockProvider>]) -> AgentR
         providers.iter().map(|p| Box::new(SharedProvider(Arc::clone(p))) as Box<dyn AgentProvider>).collect(),
     )
 }
+
+/// A process that does nothing for a minute, on either system.
+pub fn sleeping_process() -> std::process::Child {
+    let (program, args): (&str, &[&str]) =
+        if cfg!(windows) { ("ping", &["-n", "60", "127.0.0.1"]) } else { ("sleep", &["60"]) };
+    let mut command = std::process::Command::new(program);
+    command.args(args).stdout(std::process::Stdio::null());
+    eva_process::hide_window(&mut command).spawn().expect("starts")
+}
+
+/// A model server on localhost that answers every request with `payload`.
+/// It reads each request whole before answering: closing a connection with
+/// bytes still unread resets it, and Windows then drops the answer too.
+pub fn model_server(payload: serde_json::Value) -> String {
+    use std::io::{BufRead, BufReader, Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let url = format!("http://{}/v1", listener.local_addr().expect("address"));
+    let payload = payload.to_string();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut reader = BufReader::new(&mut stream);
+            let (mut length, mut line) = (0u64, String::new());
+            while reader.read_line(&mut line).is_ok_and(|n| n > 2) {
+                if let Some(value) = line.to_lowercase().strip_prefix("content-length:") {
+                    length = value.trim().parse().unwrap_or(0);
+                }
+                line.clear();
+            }
+            let _ = std::io::copy(&mut reader.take(length), &mut std::io::sink());
+            let head = "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nConnection: close";
+            let _ = write!(stream, "{head}\r\nContent-Length: {}\r\n\r\n{payload}", payload.len());
+        }
+    });
+    url
+}

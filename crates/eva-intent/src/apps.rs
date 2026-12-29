@@ -87,6 +87,25 @@ const SPANISH_NAMES: &[(&str, &[&str])] = &[
     ("Script Editor", &["editor de scripts"]),
     ("Journal", &["diario"]),
     ("Tips", &["consejos"]),
+    // Windows names its own apps in the system's language: both are here.
+    ("Notepad", &["notas", "bloc de notas"]),
+    ("Bloc de notas", &["notas", "notepad"]),
+    ("Sticky Notes", &["notas rapidas"]),
+    ("Settings", &["ajustes", "configuracion", "configuracion del sistema"]),
+    ("Configuración", &["ajustes", "ajustes del sistema", "configuracion del sistema", "settings"]),
+    ("File Explorer", &["explorador", "explorador de archivos", "archivos"]),
+    ("Explorador de archivos", &["explorador", "archivos", "explorer"]),
+    ("Task Manager", &["administrador de tareas", "monitor de actividad"]),
+    ("Administrador de tareas", &["monitor de actividad", "task manager"]),
+    ("Snipping Tool", &["recortes", "captura de pantalla"]),
+    ("Recortes", &["captura de pantalla"]),
+    ("Herramienta Recortes", &["recortes", "captura de pantalla"]),
+    ("Command Prompt", &["simbolo del sistema", "consola", "cmd"]),
+    ("Símbolo del sistema", &["consola", "cmd"]),
+    ("Control Panel", &["panel de control"]),
+    ("Camera", &["camara"]),
+    ("Media Player", &["reproductor", "reproductor multimedia"]),
+    ("Microsoft Store", &["tienda", "tienda de aplicaciones"]),
 ];
 
 /// What people call some popular apps instead of their full names. Applies to
@@ -343,6 +362,23 @@ mod tests {
             AppEntry::new("Brave Browser").with_aliases(["brave"]),
             AppEntry::new("Ghostty"),
         ])
+    }
+
+    #[test]
+    fn windows_own_apps_answer_to_their_everyday_names_in_either_language() {
+        let spanish = AppIndex::new(
+            ["Bloc de notas", "Notas rápidas", "Configuración", "Explorador de archivos"].map(AppEntry::new).to_vec(),
+        );
+        for (said, app) in
+            [("notas", "Bloc de notas"), ("ajustes", "Configuración"), ("explorador", "Explorador de archivos")]
+        {
+            assert_eq!(spanish.find(said).map(|a| a.canonical_name.as_str()), Some(app), "{said}");
+        }
+        let english = AppIndex::new(["Notepad", "Settings", "File Explorer"].map(AppEntry::new).to_vec());
+        for (said, app) in [("bloc de notas", "Notepad"), ("configuración", "Settings"), ("archivos", "File Explorer")]
+        {
+            assert_eq!(english.find(said).map(|a| a.canonical_name.as_str()), Some(app), "{said}");
+        }
     }
 
     #[test]

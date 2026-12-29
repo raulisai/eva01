@@ -19,7 +19,6 @@ pub mod vad;
 pub mod wav;
 
 pub use capture::{AudioError, AudioSource, CaptureHandle, InputInfo, MicrophoneSource, Rechunker, TARGET_SAMPLE_RATE};
-#[cfg(not(windows))]
 pub use transcribe::WhisperSpeechToText;
 pub use transcribe::{CanarySpeechToText, SpeechToText, TranscribeError, Transcript};
 #[cfg(feature = "hands-free-vad")]

@@ -6,13 +6,13 @@
 
 use crate::context::WorkerContext;
 use eva_agents::McpInjection;
+use eva_mcp::transport::Listener;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tokio::net::UnixListener;
 
 /// A bound gateway socket, not yet serving.
 pub struct Endpoint {
-    listener: UnixListener,
+    listener: Listener,
     /// The socket's path.
     pub socket: PathBuf,
     /// The secret every request must carry.
@@ -26,11 +26,7 @@ pub struct Endpoint {
 /// # Errors
 /// The directory could not be created or the socket could not be bound.
 pub fn bind(preferred_run_dir: &Path) -> std::io::Result<Endpoint> {
-    use std::os::unix::fs::PermissionsExt;
-
-    // SAFETY: `getuid` has no preconditions and cannot fail.
-    let uid = unsafe { libc::getuid() };
-    let run_dir = &socket_dir(preferred_run_dir, uid, &std::env::temp_dir());
+    let run_dir = &usable_dir(preferred_run_dir);
     if run_dir != preferred_run_dir {
         tracing::warn!(
             preferred = %preferred_run_dir.display(),
@@ -39,25 +35,55 @@ pub fn bind(preferred_run_dir: &Path) -> std::io::Result<Endpoint> {
         );
     }
     std::fs::create_dir_all(run_dir)?;
-    std::fs::set_permissions(run_dir, std::fs::Permissions::from_mode(0o700))?;
+    only_mine(run_dir, 0o700)?;
     remove_stale_sockets(run_dir);
 
     let socket = run_dir.join(format!("gateway-{}.sock", std::process::id()));
     let _ = std::fs::remove_file(&socket);
-    let listener = UnixListener::bind(&socket)?;
-    std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600))?;
+    let listener = Listener::bind(&socket)?;
+    only_mine(&socket, 0o600)?;
 
     Ok(Endpoint { listener, socket, token: new_token() })
 }
 
+/// Closes `path` to other users. On Windows it already is: everything under
+/// the user's own profile belongs to them alone.
+fn only_mine(path: &Path, mode: u32) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = (path, mode);
+        Ok(())
+    }
+}
+
+/// The directory the socket really goes in: `preferred`, unless its path is
+/// too long for a Unix socket. Windows has no such limit (`transport`).
+fn usable_dir(preferred: &Path) -> PathBuf {
+    #[cfg(unix)]
+    {
+        // SAFETY: `getuid` has no preconditions and cannot fail.
+        let uid = unsafe { libc::getuid() };
+        socket_dir(preferred, uid, &std::env::temp_dir())
+    }
+    #[cfg(not(unix))]
+    preferred.to_path_buf()
+}
+
 /// The longest path a Unix socket can have on macOS, counting the final NUL
 /// (`sizeof(sockaddr_un.sun_path)`); `bind` fails beyond it.
+#[cfg(unix)]
 const SOCKET_PATH_MAX: usize = 104;
 
 /// `preferred` if a socket file inside it fits in [`SOCKET_PATH_MAX`], else a
 /// short private directory under `tmp`. A home folder with a long name pushes
 /// `~/Library/Application Support/EVA01/run/…` past the limit, and without
 /// this the agents would silently lose EVA's tools.
+#[cfg(unix)]
 fn socket_dir(preferred: &Path, uid: u32, tmp: &Path) -> PathBuf {
     // The longest name `bind` gives a socket: a pid is at most 7 digits.
     let longest = preferred.join("gateway-9999999.sock");
@@ -78,7 +104,7 @@ fn remove_stale_sockets(run_dir: &Path) {
     let Ok(entries) = std::fs::read_dir(run_dir) else { return };
     for entry in entries.filter_map(Result::ok) {
         if let Some(pid) = socket_pid(&entry.file_name().to_string_lossy()) {
-            if !process_alive(pid) {
+            if !eva_process::is_alive(pid) {
                 let _ = std::fs::remove_file(entry.path());
             }
         }
@@ -89,26 +115,18 @@ fn remove_stale_sockets(run_dir: &Path) {
 /// and its process is alive. `preferred_run_dir` is the same directory given
 /// to [`bind`].
 pub fn other_live_workers(preferred_run_dir: &Path) -> bool {
-    // SAFETY: `getuid` has no preconditions and cannot fail.
-    let uid = unsafe { libc::getuid() };
-    let run_dir = socket_dir(preferred_run_dir, uid, &std::env::temp_dir());
-    let own = std::process::id() as i32;
+    let run_dir = usable_dir(preferred_run_dir);
+    let own = std::process::id();
     let Ok(entries) = std::fs::read_dir(run_dir) else { return false };
     entries
         .filter_map(Result::ok)
         .filter_map(|entry| socket_pid(&entry.file_name().to_string_lossy()))
-        .any(|pid| pid != own && process_alive(pid))
+        .any(|pid| pid != own && eva_process::is_alive(pid))
 }
 
 /// The pid in a `gateway-<pid>.sock` name.
-fn socket_pid(name: &str) -> Option<i32> {
+fn socket_pid(name: &str) -> Option<u32> {
     name.strip_prefix("gateway-").and_then(|rest| rest.strip_suffix(".sock")).and_then(|pid| pid.parse().ok())
-}
-
-fn process_alive(pid: i32) -> bool {
-    // SAFETY: signal 0 delivers nothing; it only reports whether the process
-    // exists (`EPERM` means it does, owned by someone else).
-    unsafe { libc::kill(pid, 0) == 0 || std::io::Error::last_os_error().raw_os_error() == Some(libc::EPERM) }
 }
 
 impl Endpoint {
@@ -136,8 +154,8 @@ mod tests {
     use crate::testkit::Rig;
     use eva_mcp::desktop::mock::{Call, MockDesktop};
     use eva_mcp::{DesktopService, RemoteService, ServiceError};
-    use std::os::unix::fs::PermissionsExt;
 
+    #[cfg(unix)]
     #[test]
     fn a_normal_path_is_used_as_is_and_a_too_long_one_moves_to_a_short_private_directory() {
         let tmp = Path::new("/var/folders/ab/cdef/T");
@@ -151,6 +169,7 @@ mod tests {
         assert!(moved.as_os_str().len() < SOCKET_PATH_MAX);
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn a_socket_really_binds_from_a_home_whose_path_is_too_long() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -173,7 +192,7 @@ mod tests {
         std::fs::write(run_dir.join(format!("gateway-{}.sock", std::process::id())), "").expect("own");
         assert!(!other_live_workers(&run_dir), "this worker's own socket is not another worker");
 
-        let mut peer = std::process::Command::new("sleep").arg("30").spawn().expect("sleep");
+        let mut peer = crate::testkit::sleeping_process();
         std::fs::write(run_dir.join(format!("gateway-{}.sock", peer.id())), "").expect("peer");
         assert!(other_live_workers(&run_dir));
 
@@ -182,8 +201,10 @@ mod tests {
         assert!(!other_live_workers(&run_dir), "a dead worker's leftover socket does not count");
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     async fn the_socket_and_its_directory_are_private_to_the_user() {
+        use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().expect("tempdir");
         let run_dir = dir.path().join("run");
         let endpoint = bind(&run_dir).expect("bind");

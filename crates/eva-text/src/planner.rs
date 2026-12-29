@@ -68,7 +68,7 @@ impl Planner {
             "max_tokens": 300,
             "response_format": { "type": "json_object" },
             "messages": [
-                {"role": "system", "content": INSTRUCTIONS},
+                {"role": "system", "content": crate::system::for_this_system(INSTRUCTIONS)},
                 {"role": "user", "content": format!("Apps instaladas: {}\nPidió: «{}»", apps.join(", "), said.trim())},
             ],
         });

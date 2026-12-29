@@ -12,6 +12,30 @@ pub mod answerer;
 pub mod app_resolver;
 #[cfg(target_os = "macos")]
 pub mod apple_intelligence;
+#[cfg(not(target_os = "macos"))]
+pub mod apple_intelligence {
+    //! Apple Intelligence exists only on macOS: here it is never available.
+
+    use crate::formatter::{FormatError, Formatter};
+
+    /// Never built outside macOS, so callers fall back as they do on a Mac
+    /// without Apple Intelligence.
+    #[derive(Debug, Clone, Copy)]
+    pub struct AppleIntelligenceFormatter(std::convert::Infallible);
+
+    impl AppleIntelligenceFormatter {
+        /// Always `None`.
+        pub fn new() -> Option<Self> {
+            None
+        }
+    }
+
+    impl Formatter for AppleIntelligenceFormatter {
+        fn format(&self, _text: &str) -> Result<String, FormatError> {
+            match self.0 {}
+        }
+    }
+}
 mod cache;
 pub mod dictionary;
 pub mod disfluency;
@@ -27,10 +51,10 @@ pub mod remote;
 mod repair;
 mod seams;
 pub mod style;
+mod system;
 
 pub use answerer::Answerer;
 pub use app_resolver::{AppResolver, InstalledModel};
-#[cfg(target_os = "macos")]
 pub use apple_intelligence::AppleIntelligenceFormatter;
 pub use cache::CachingFormatter;
 pub use dictionary::Dictionary;
@@ -39,6 +63,7 @@ pub use normalize::{fold_diacritics, split_punctuation};
 pub use planner::Planner;
 pub use remote::{OpenAiCompatibleFormatter, RemoteAssisted};
 pub use style::Style;
+pub use system::is_local_url;
 
 /// The result of running [`clean`]: both the intermediate and final text are
 /// kept, because `docs/PLAN.md` §3 fase 3's corpus harvesting stores the raw,

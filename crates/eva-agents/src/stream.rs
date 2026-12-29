@@ -35,6 +35,7 @@ pub(crate) fn launch(
     command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     #[cfg(unix)]
     command.process_group(0);
+    eva_process::hide_window(command.as_std_mut());
 
     let mut child = command.spawn().map_err(|source| AgentError::Spawn { provider, source })?;
     let stdout = child
@@ -132,19 +133,23 @@ async fn read_tail<R: tokio::io::AsyncRead + Unpin>(mut reader: R) -> String {
     String::from_utf8_lossy(&buffer).into_owned()
 }
 
+/// A command that runs the agent CLI `name`, wherever it is installed.
+pub(crate) fn cli(name: &str) -> Command {
+    Command::from(eva_process::program(name).command())
+}
+
 /// Detects a CLI the way both providers do: `--version` proves it is
 /// installed, `session_check` (their own `doctor`/`login status`) proves it
 /// is logged in. Not installed and installed-but-signed-out are different
 /// answers, because they need different instructions from the user.
 pub(crate) async fn detect_cli(binary: &str, session_check: &[&str]) -> ProviderStatus {
-    let version = match Command::new(binary).arg("--version").output().await {
+    let version = match cli(binary).arg("--version").output().await {
         Ok(output) if output.status.success() => Some(String::from_utf8_lossy(&output.stdout).trim().to_string()),
         Ok(_) => None,
         Err(_) => return ProviderStatus::NotInstalled,
     };
 
-    let has_session =
-        Command::new(binary).args(session_check).output().await.map(|o| o.status.success()).unwrap_or(false);
+    let has_session = cli(binary).args(session_check).output().await.map(|o| o.status.success()).unwrap_or(false);
 
     match (version, has_session) {
         (Some(version), true) => ProviderStatus::Active { version },
@@ -171,7 +176,11 @@ mod tests {
     }
 
     fn sh(script: &str) -> Command {
-        let mut command = Command::new("sh");
+        // The scripts are the lines a CLI would print: `;` is `&` for cmd.
+        let mut command = Command::new(if cfg!(windows) { "cmd" } else { "sh" });
+        #[cfg(windows)]
+        command.raw_arg(format!("/d /c {}", script.replace("; ", "&").replace('\'', "")));
+        #[cfg(not(windows))]
         command.arg("-c").arg(script);
         command
     }
@@ -239,11 +248,22 @@ mod tests {
         // orphan it. With the child in its own process group, cancel must
         // take both down.
         let marker = std::env::temp_dir().join(format!("eva-pg-{}", uuid::Uuid::new_v4()));
-        let script = format!("sleep 30 & echo $! > {}; wait", marker.display());
+        #[cfg(unix)]
+        let command = sh(&format!("sleep 30 & echo $! > {}; wait", marker.display()));
+        #[cfg(windows)]
+        let command = {
+            let mut command = Command::new("powershell");
+            command.args(["-NoProfile", "-Command"]).arg(format!(
+                "$p = Start-Process ping -ArgumentList '-n 60 127.0.0.1' -NoNewWindow -PassThru; \
+                 Set-Content -Encoding ascii '{}' $p.Id; $p.WaitForExit()",
+                marker.display()
+            ));
+            command
+        };
         let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
-        let running = launch("test", sh(&script), tx, parse_echo).expect("sh must spawn");
+        let running = launch("test", command, tx, parse_echo).expect("must spawn");
 
-        let grandchild: i32 = loop {
+        let grandchild: u32 = loop {
             if let Ok(text) = std::fs::read_to_string(&marker) {
                 if let Ok(pid) = text.trim().parse() {
                     break pid;
@@ -251,16 +271,11 @@ mod tests {
             }
             tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         };
-        assert!(process_alive(grandchild), "the grandchild must be running before the cancel");
+        assert!(eva_process::is_alive(grandchild), "the grandchild must be running before the cancel");
 
         assert_eq!(running.cancel().await, AgentOutcome::Cancelled);
         tokio::time::sleep(std::time::Duration::from_millis(300)).await;
-        assert!(!process_alive(grandchild), "cancel must also have stopped the shell's own subprocess");
+        assert!(!eva_process::is_alive(grandchild), "cancel must also have stopped the shell's own subprocess");
         let _ = std::fs::remove_file(marker);
-    }
-
-    fn process_alive(pid: i32) -> bool {
-        // SAFETY: signal 0 only checks existence and permission; nothing is delivered.
-        unsafe { libc::kill(pid, 0) == 0 }
     }
 }
