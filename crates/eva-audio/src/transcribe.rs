@@ -41,10 +41,12 @@ pub trait SpeechToText: Send + Sync {
 
 /// The real `transcribe-rs`-backed [`SpeechToText`], using the
 /// `whisper-cpp` engine. See the module doc for why Whisper specifically.
+#[cfg(not(windows))]
 pub struct WhisperSpeechToText {
     engine: std::sync::Mutex<transcribe_rs::whisper_cpp::WhisperEngine>,
 }
 
+#[cfg(not(windows))]
 impl WhisperSpeechToText {
     /// Loads a GGUF Whisper model from `model_path`.
     ///
@@ -58,6 +60,7 @@ impl WhisperSpeechToText {
     }
 }
 
+#[cfg(not(windows))]
 impl SpeechToText for WhisperSpeechToText {
     fn transcribe(&self, samples: &[f32]) -> Result<Transcript, TranscribeError> {
         let mut engine = self.engine.lock().map_err(|_| {
@@ -319,6 +322,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(not(windows))]
     fn loading_a_model_from_a_path_that_does_not_exist_is_a_typed_error_not_a_panic() {
         let result = WhisperSpeechToText::load(Path::new("/no/existe/modelo.bin"));
         assert!(matches!(result, Err(TranscribeError::ModelLoadFailed(_))));

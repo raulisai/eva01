@@ -5,6 +5,7 @@ resolver = "2"
 # §3) is bins/eva-shell, bins/eva-worker, and crates/{eva-text, eva-store,
 # eva-intent, eva-agents, eva-macos, eva-audio, eva-mcp, eva-ipc}.
 members = [
+    "bins/eva-windows",
     "crates/eva-ipc",
     "crates/eva-text",
     "crates/eva-store",

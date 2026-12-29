@@ -1,0 +1,14 @@
+[package]
+name = "eva-windows"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+eva-audio.workspace = true
+eva-text.workspace = true
+eva-intent.workspace = true
+eva-config.workspace = true
+serde_json.workspace = true
+sha2 = "0.10"
+hound = "3"

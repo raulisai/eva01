@@ -39,6 +39,7 @@ pub struct OpenAiCompatibleFormatter {
     model: String,
     use_for_format: bool,
     use_for_edit: bool,
+    timeout: Duration,
 }
 
 impl OpenAiCompatibleFormatter {
@@ -50,8 +51,15 @@ impl OpenAiCompatibleFormatter {
             api_key: api_key.to_string(),
             model: model.to_string(),
             use_for_format: use_for.iter().any(|u| u == "format"),
+            timeout: REQUEST_TIMEOUT,
             use_for_edit: use_for.iter().any(|u| u == "edit"),
         }
+    }
+
+    /// Allows local models to finish a cold start without changing the default for remote endpoints.
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
     }
 
     /// Whether every dictation goes to the remote model.
@@ -65,7 +73,7 @@ impl OpenAiCompatibleFormatter {
     }
 
     fn complete(&self, instructions: &str, user: &str) -> Result<String, FormatError> {
-        let agent = ureq::Agent::config_builder().timeout_global(Some(REQUEST_TIMEOUT)).build().new_agent();
+        let agent = ureq::Agent::config_builder().timeout_global(Some(self.timeout)).build().new_agent();
         let body = json!({
             "model": self.model,
             "temperature": 0,
@@ -80,7 +88,7 @@ impl OpenAiCompatibleFormatter {
             .header("Authorization", &format!("Bearer {}", self.api_key))
             .send_json(&body)
             .map_err(|e| match e {
-                ureq::Error::Timeout(_) => FormatError::Timeout(REQUEST_TIMEOUT),
+                ureq::Error::Timeout(_) => FormatError::Timeout(self.timeout),
                 other => FormatError::Unavailable(format!("el modelo remoto no respondió: {other}")),
             })?;
 
@@ -175,7 +183,7 @@ impl Formatter for RemoteAssisted {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // tests are exempt from the workspace error-handling rule, see docs/ENGINEERING.md #2
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
+    use std::io::Write;
     use std::net::TcpListener;
     use std::sync::Mutex;
 
@@ -194,30 +202,7 @@ mod tests {
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { return };
-                let mut received = Vec::new();
-                let mut chunk = [0u8; 4096];
-                // Read until the headers and the whole body have arrived.
-                loop {
-                    let n = stream.read(&mut chunk).unwrap_or(0);
-                    if n == 0 {
-                        break;
-                    }
-                    received.extend_from_slice(&chunk[..n]);
-                    let text = String::from_utf8_lossy(&received).to_string();
-                    if let Some(split) = text.find("\r\n\r\n") {
-                        let length = text[..split]
-                            .lines()
-                            .find_map(|l| {
-                                l.to_lowercase()
-                                    .strip_prefix("content-length:")
-                                    .map(|v| v.trim().parse::<usize>().unwrap_or(0))
-                            })
-                            .unwrap_or(0);
-                        if received.len() >= split + 4 + length {
-                            break;
-                        }
-                    }
-                }
+                let received = crate::read_request(&mut stream);
                 seen.lock().unwrap().push(String::from_utf8_lossy(&received).to_string());
                 let payload = body.to_string();
                 let reply = format!(

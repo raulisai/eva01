@@ -23,10 +23,7 @@ use std::process::Command;
 fn main() {
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     if target_os != "macos" {
-        panic!(
-            "eva-text's Apple Intelligence bridge only builds for macOS (target_os was '{target_os}') — \
-             this workspace is macOS-only, see docs/PLAN.md §3"
-        );
+        return;
     }
 
     let manifest_dir = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").expect("set by Cargo"));

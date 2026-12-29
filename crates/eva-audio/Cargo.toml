@@ -8,7 +8,7 @@ license.workspace = true
 cpal = "0.18"
 rubato = "5"
 hound = "3"
-transcribe-rs = { version = "0.3", features = ["whisper-cpp", "onnx"] }
+transcribe-rs = { version = "0.3", features = ["onnx"] }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 
@@ -16,6 +16,9 @@ tracing = { workspace = true }
 # `[features]` section for why this cannot just be an unconditional
 # dependency alongside `transcribe-rs`'s `onnx` feature.
 voice_activity_detector = { version = "0.2", optional = true }
+
+[target.'cfg(not(windows))'.dependencies]
+transcribe-rs = { version = "0.3", features = ["whisper-cpp"] }
 
 [dev-dependencies]
 tempfile = "3"

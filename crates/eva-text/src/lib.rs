@@ -10,6 +10,7 @@
 
 pub mod answerer;
 pub mod app_resolver;
+#[cfg(target_os = "macos")]
 pub mod apple_intelligence;
 mod cache;
 pub mod dictionary;
@@ -29,6 +30,7 @@ pub mod style;
 
 pub use answerer::Answerer;
 pub use app_resolver::{AppResolver, InstalledModel};
+#[cfg(target_os = "macos")]
 pub use apple_intelligence::AppleIntelligenceFormatter;
 pub use cache::CachingFormatter;
 pub use dictionary::Dictionary;
@@ -91,6 +93,34 @@ fn format_or_fall_back(formatter: &dyn Formatter, text: &str, style: Style) -> S
 fn fall_back(text: &str, style: Style) -> String {
     #[allow(clippy::expect_used)] // RuleOnlyFormatter::format_styled never returns Err
     RuleOnlyFormatter.format_styled(text, style).expect("RuleOnlyFormatter never fails")
+}
+
+#[cfg(test)]
+fn read_request(stream: &mut std::net::TcpStream) -> Vec<u8> {
+    use std::io::Read;
+    let mut received = Vec::new();
+    let mut chunk = [0u8; 4096];
+    // Read until the headers and the whole body have arrived.
+    loop {
+        let n = stream.read(&mut chunk).unwrap_or(0);
+        if n == 0 {
+            break;
+        }
+        received.extend_from_slice(&chunk[..n]);
+        let text = String::from_utf8_lossy(&received).to_string();
+        if let Some(split) = text.find("\r\n\r\n") {
+            let length = text[..split]
+                .lines()
+                .find_map(|l| {
+                    l.to_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse::<usize>().unwrap_or(0))
+                })
+                .unwrap_or(0);
+            if received.len() >= split + 4 + length {
+                break;
+            }
+        }
+    }
+    received
 }
 
 #[cfg(test)]

@@ -112,7 +112,7 @@ fn is_spanish_mark(c: char) -> bool {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // tests are exempt from the workspace error-handling rule, see docs/ENGINEERING.md #2
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
+    use std::io::Write;
     use std::net::TcpListener;
 
     /// A fake local model answering `content`, remembering the last request body.
@@ -124,9 +124,8 @@ mod tests {
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { return };
-                let mut buffer = vec![0u8; 65536];
-                let n = stream.read(&mut buffer).unwrap_or(0);
-                *keep.lock().unwrap() = String::from_utf8_lossy(&buffer[..n]).into_owned();
+                let buffer = crate::read_request(&mut stream);
+                *keep.lock().unwrap() = String::from_utf8_lossy(&buffer).into_owned();
                 let payload = json!({"choices": [{"message": {"content": content}}]}).to_string();
                 let _ = stream.write_all(
                     format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}", payload.len())

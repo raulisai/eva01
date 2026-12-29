@@ -1268,6 +1268,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "eva-windows"
+version = "0.2.0"
+dependencies = [
+ "eva-audio",
+ "eva-config",
+ "eva-intent",
+ "eva-text",
+ "hound",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "eva-worker"
 version = "0.2.0"
 dependencies = [

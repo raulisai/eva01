@@ -17,9 +17,18 @@
 //! synthetic-voice accuracy limit, not a wrapper bug — the production
 //! default model remains `canary-1b-flash` per `docs/PLAN.md` §5.)
 
+#[cfg(not(windows))]
 use eva_audio::{SpeechToText, WhisperSpeechToText};
+#[cfg(not(windows))]
 use std::path::PathBuf;
 
+#[cfg(windows)]
+fn main() {
+    eprintln!("En Windows usa el ejemplo transcribe_canary.");
+    std::process::exit(2);
+}
+
+#[cfg(not(windows))]
 fn main() {
     let mut args = std::env::args().skip(1);
     let model_path = PathBuf::from(args.next().expect("usage: transcribe_file <model.bin> <audio.wav>"));

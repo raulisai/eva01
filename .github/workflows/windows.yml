@@ -1,0 +1,14 @@
+name: Windows x64
+on:
+  push:
+    branches: [windows]
+  pull_request:
+    branches: [windows]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked -p eva-audio -p eva-config -p eva-intent -p eva-text -p eva-windows --lib --bins
+      - run: ./packaging/build-windows.ps1 -InstallModel

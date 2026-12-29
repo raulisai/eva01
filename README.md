@@ -1,3 +1,59 @@
+# EVA01 para Windows x64
+
+Esta rama contiene una versión preliminar portátil. La versión de macOS se mantiene en main. El motor Rust usa WASAPI, Canary y las reglas de texto de EVA01. La bandeja usa WinForms y las API de Windows.
+
+## Compilar en PowerShell
+
+Necesitas Rust estable x64 MSVC, Visual Studio Build Tools con C++ y Windows SDK, .NET Framework 4.8 y curl.exe.
+
+```powershell
+.\packaging\build-windows.ps1 -InstallModel
+.\target\EVA01-Setup\eva-windows.exe doctor
+.\target\EVA01-Setup\EVA01.exe
+```
+
+Conserva la carpeta completa. La primera instalación descarga Canary 180M (~219 MB) y verifica SHA-256. Para elegir el modelo grande añade `-Model canary-1b-flash`. El motor busca primero la configuración y los modelos del usuario en `%LOCALAPPDATA%\EVA01` y después los del paquete.
+
+Haz clic en la onda azul inferior para dictar y de nuevo para terminar. La barra se expande durante la grabación para mostrar el tiempo y el nivel del micrófono. Haz clic derecho en la onda o clic izquierdo en el icono de EVA01 en la bandeja para abrir el historial.
+
+El historial guarda los últimos 300 dictados cifrados con DPAPI para tu usuario de Windows, en %LOCALAPPDATA%\EVA01\dictations.dat. Conserva el texto original y el corregido, sin audio. Al arrancar elimina las entradas de más de 30 días excepto las marcadas. En [history], keep_days cambia ese plazo y save_transcripts = false desactiva la captura de historial sin borrar el archivo anterior. Para borrarlo usa Vaciar historial antes de desactivar. Las tareas del panel solo se mantienen durante la sesión.
+
+En Sistema y ajustes puedes abrir el diccionario personal (una palabra por línea), el diagnóstico y config.toml. En [[styles.apps]] usa el nombre del proceso sin .exe en bundle_id y elige default, casual, formal o terminal en style.
+
+Mantén Alt + Espacio para dictar y suelta Espacio para terminar. Este atajo reemplaza el menú de ventana de Windows mientras EVA01 lo tenga registrado. Para cambiarlo abre Sistema y ajustes → Cambiar atajo. Si está ocupado, usa la onda para dictar y selecciona otro atajo. Esc durante la captura cancela. El límite es de cinco minutos. Windows debe permitir el micrófono para aplicaciones de escritorio.
+
+Prueba «Adán, abre calculadora» o «Adán, busca el clima». Las búsquedas se envían al navegador. También admite control multimedia, cierre con confirmación de la ventana activa si coincide el título e inserciones personalizadas de config.toml. El dictado se procesa localmente. La inserción depende de que Windows pueda identificar el campo y de los permisos de la aplicación destino.
+
+Para diagnosticar sin ejecutar órdenes usa `eva-windows.exe wav prueba.wav` con audio PCM16 mono de 16 kHz. Las pruebas de Windows se ejecutan con `cargo test --locked -p eva-audio -p eva-config -p eva-intent -p eva-text -p eva-windows --lib --bins`. Los binarios originales del workspace siguen dependiendo de macOS. El panel de Windows no incluye el entrenamiento con audio ni todas las opciones de calibración de macOS.
+
+## Reacciones rápidas
+
+Con el cursor en un campo de texto, pulsa Mayús y haz clic en la onda azul o usa el botón central del ratón. Elige una reacción para insertar su símbolo sin enviar el mensaje. El clic derecho sobre cualquier reacción copia la imagen al portapapeles. Pégala con Ctrl + V en una aplicación compatible con imágenes.
+
+También puedes abrir Reacciones desde el panel o el menú de la bandeja. En esos dos accesos el clic izquierdo copia el símbolo. La paleta se cierra tras 15 segundos sin actividad.
+
+El icono de la bandeja es azul en reposo, coral al grabar y violeta al procesar. Los recursos de bins/eva-windows/Assets se generan con packaging/windows-art.cs y se incrustan al compilar.
+
+## Edición, agentes y MCP en Windows
+
+Selecciona un texto y di «Adán, hazlo más formal». El editor debe exponer la selección mediante UI Automation. EVA01 usa Ollama local en 127.0.0.1, con qwen2.5:7b por defecto. Puedes elegir otro modelo con EVA_OLLAMA_MODEL. Revisa la propuesta antes de confirmar y conserva el foco en el documento. El modelo puede alterar el sentido. El arranque en frío puede tardar más de 30 segundos.
+
+Para una tarea di «Adán, usa Codex para agregar pruebas». Selecciona la raíz de un repositorio Git y confirma el envío al proveedor. El agente usa una rama eva/ desde HEAD en %LOCALAPPDATA%\EVA01\worktrees y deja allí sus cambios para revisión. Los cambios sin confirmar en el proyecto original no se incluyen. Requiere codex.exe o claude.exe en PATH y una sesión del proveedor. El instalador local puede guardar la ruta de Codex en codex.path junto al ejecutable. Si la tienda actualiza Codex y cambia la ruta, actualiza ese archivo.
+
+El servidor eva-mcp.exe usa stdio. Para registrarlo desde la carpeta instalada ejecuta en PowerShell:
+
+```powershell
+codex mcp add eva01 -- "$PWD\eva-mcp.exe"
+codex mcp get eva01
+```
+
+Expone rewrite_text, open_app, read_selection e insert_text. Las operaciones del escritorio piden permiso y se cancelan si cambia el foco al leer o insertar. No se registra un servicio de red. Para quitar la integración usa `codex mcp remove eva01`.
+
+La instalación por usuario se encuentra en %LOCALAPPDATA%\Programs\EVA01. Para actualizar, sal desde la bandeja, copia el contenido de target\EVA01-Setup a esa carpeta y abre EVA01.exe. No se configura el inicio automático.
+
+---
+
+## Documentación original para macOS
 # EVA01
 
 La capa de voz de tu Mac, escrita en Rust y en español.

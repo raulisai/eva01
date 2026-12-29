@@ -63,10 +63,10 @@ impl ModelSpec {
 }
 
 const NEMO_PREPROCESSOR: ModelFile = ModelFile {
-    url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/nemo128.onnx",
+    url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e/nemo128.onnx",
     name: "nemo128.onnx",
-    bytes: 139_764,
-    sha256: "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f",
+    bytes: 138_778,
+    sha256: "52a876971ab68a567d3654ae5790234601146ca2808381204e00fdc5b99a3c07",
 };
 
 /// The models EVA01 can install, best first. `canary-1b-flash` is the
@@ -79,44 +79,44 @@ pub const MODELS: &[ModelSpec] = &[
         description: "Canary 1B Flash (int8) — español nativo, el modelo recomendado (~940 MB)",
         files: &[
             ModelFile {
-                url: "https://huggingface.co/istupakov/canary-1b-flash-onnx/resolve/8876c67043cbb9cbcb69995cf3ea005709a51187/encoder-model.int8.onnx",
+                url: "https://huggingface.co/istupakov/canary-1b-flash-onnx/resolve/8964bfe5fd4f4a33b1732759c15ebc2403a8e575/encoder-model.int8.onnx",
                 name: "encoder-model.int8.onnx",
-                bytes: 859_379_461,
-                sha256: "0c2e89b23e8a72c789c80ce81ac5c13ee4a5a4c9b7c0ff2ded3a62a31e394f04",
+                bytes: 851_353_642,
+                sha256: "1690f63c5f1b065c7b25354acf768b9484e89f78a3ce25606dd1042956b88d43",
             },
             ModelFile {
-                url: "https://huggingface.co/istupakov/canary-1b-flash-onnx/resolve/8876c67043cbb9cbcb69995cf3ea005709a51187/decoder-model.int8.onnx",
+                url: "https://huggingface.co/istupakov/canary-1b-flash-onnx/resolve/8964bfe5fd4f4a33b1732759c15ebc2403a8e575/decoder-model.int8.onnx",
                 name: "decoder-model.int8.onnx",
-                bytes: 79_520_498,
-                sha256: "6c2d07674923fd2e1f57b217ed0886d807c60c7b51a3adc984fd14ca56ccbbc2",
+                bytes: 85_230_868,
+                sha256: "3747206c9973aec3fa6077d519b2b64be2f1b16452af1d3a9ba8fd80612d6267",
             },
             ModelFile {
-                url: "https://huggingface.co/istupakov/canary-1b-flash-onnx/resolve/8876c67043cbb9cbcb69995cf3ea005709a51187/vocab.txt",
+                url: "https://huggingface.co/istupakov/canary-1b-flash-onnx/resolve/8964bfe5fd4f4a33b1732759c15ebc2403a8e575/vocab.txt",
                 name: "vocab.txt",
-                bytes: 53_566,
-                sha256: "299c1538c63570a5a73fb7fa9ae29927991e8b2e9d179cbfd42d5f683f0273ec",
+                bytes: 53_555,
+                sha256: "2dae6fc7815f9640645e0c765522b278ee0cef49b482d91f6913e334628d3e77",
             },
             NEMO_PREPROCESSOR,
         ],
     },
     ModelSpec {
         id: "canary-180m-flash",
-        description: "Canary 180M Flash (int8) — la misma familia, más pequeño y rápido (~214 MB)",
+        description: "Canary 180M Flash (int8) — la misma familia, más pequeño y rápido (~219 MB)",
         files: &[
             ModelFile {
-                url: "https://huggingface.co/istupakov/canary-180m-flash-onnx/resolve/92c2231a4e2b2524277fea759be967d2e6edfc49/encoder-model.int8.onnx",
+                url: "https://huggingface.co/istupakov/canary-180m-flash-onnx/resolve/ff367fd5fdee8c217714dbbdae89122874aab97a/encoder-model.int8.onnx",
                 name: "encoder-model.int8.onnx",
-                bytes: 133_710_896,
-                sha256: "996d1c89e6cbc891a7c88bf410884c178ffa474f7b13084522ac74a5e144cc81",
+                bytes: 133_449_056,
+                sha256: "c2f6bd7b5f1e91438498fc42b05d8037845659dea03f5f45652a9cfefe231148",
             },
             ModelFile {
-                url: "https://huggingface.co/istupakov/canary-180m-flash-onnx/resolve/92c2231a4e2b2524277fea759be967d2e6edfc49/decoder-model.int8.onnx",
+                url: "https://huggingface.co/istupakov/canary-180m-flash-onnx/resolve/ff367fd5fdee8c217714dbbdae89122874aab97a/decoder-model.int8.onnx",
                 name: "decoder-model.int8.onnx",
-                bytes: 79_520_211,
-                sha256: "9dd9c447872088c912e916d73751f9621a54085d5bc46788454fe904db51a914",
+                bytes: 85_230_868,
+                sha256: "8016425eca11218194d0a6b0809e36f321f2aec1773004d3c282f10f1abf6842",
             },
             ModelFile {
-                url: "https://huggingface.co/istupakov/canary-180m-flash-onnx/resolve/92c2231a4e2b2524277fea759be967d2e6edfc49/vocab.txt",
+                url: "https://huggingface.co/istupakov/canary-180m-flash-onnx/resolve/ff367fd5fdee8c217714dbbdae89122874aab97a/vocab.txt",
                 name: "vocab.txt",
                 bytes: 53_555,
                 sha256: "2dae6fc7815f9640645e0c765522b278ee0cef49b482d91f6913e334628d3e77",

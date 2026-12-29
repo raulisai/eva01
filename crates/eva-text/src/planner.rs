@@ -107,7 +107,7 @@ pub fn parse_plan(answer: &str) -> Vec<String> {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // tests are exempt from the workspace error-handling rule, see docs/ENGINEERING.md #2
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
+    use std::io::Write;
     use std::net::TcpListener;
 
     fn serve(content: &'static str) -> String {
@@ -116,8 +116,7 @@ mod tests {
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { return };
-                let mut buffer = [0u8; 16384];
-                let _ = stream.read(&mut buffer);
+                crate::read_request(&mut stream);
                 let payload = json!({"choices": [{"message": {"content": content}}]}).to_string();
                 let _ = stream.write_all(
                     format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{payload}", payload.len())

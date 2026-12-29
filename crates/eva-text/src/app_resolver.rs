@@ -116,7 +116,7 @@ fn pick(answer: &str, apps: &[String]) -> Option<String> {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // tests are exempt from the workspace error-handling rule, see docs/ENGINEERING.md #2
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
+    use std::io::Write;
     use std::net::TcpListener;
 
     fn apps() -> Vec<String> {
@@ -130,8 +130,7 @@ mod tests {
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { return };
-                let mut buffer = [0u8; 8192];
-                let _ = stream.read(&mut buffer);
+                crate::read_request(&mut stream);
                 let payload = json!({"choices": [{"message": {"content": content}}]}).to_string();
                 let _ = stream.write_all(
                     format!(
@@ -173,15 +172,14 @@ mod tests {
 
     #[test]
     fn the_models_the_server_has_are_listed_with_the_loaded_one_marked() {
-        use std::io::{Read, Write};
+        use std::io::Write;
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}/v1", listener.local_addr().unwrap());
         std::thread::spawn(move || {
             for stream in listener.incoming() {
                 let Ok(mut stream) = stream else { return };
-                let mut buffer = [0u8; 4096];
-                let n = stream.read(&mut buffer).unwrap_or(0);
-                let head = String::from_utf8_lossy(&buffer[..n]).to_string();
+                let buffer = crate::read_request(&mut stream);
+                let head = String::from_utf8_lossy(&buffer).to_string();
                 let payload = if head.contains("/api/ps") {
                     json!({"models": [{"name": "qwen2.5:3b"}]})
                 } else {
