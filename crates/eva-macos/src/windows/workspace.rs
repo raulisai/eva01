@@ -161,6 +161,29 @@ pub(crate) fn foreground_pid() -> Option<u32> {
     (!window.is_invalid()).then(|| owner_of(window)).filter(|pid| *pid != 0)
 }
 
+/// A part of Windows itself, where a paste of text goes nowhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Shell {
+    /// The desktop, the taskbar, or no window at all.
+    Desktop,
+    /// A folder's window: its files take no text, its address bar does.
+    Files,
+}
+
+fn shell_of(class: &str) -> Option<Shell> {
+    match class {
+        "" | "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" => Some(Shell::Desktop),
+        "CabinetWClass" | "ExploreWClass" => Some(Shell::Files),
+        _ => None,
+    }
+}
+
+/// Which part of Windows itself is in front, if one is.
+pub(crate) fn shell_in_front() -> Option<Shell> {
+    // SAFETY: as in `foreground_pid`.
+    shell_of(&class_of(unsafe { GetForegroundWindow() }))
+}
+
 /// Whether what is in front is a terminal: there Ctrl+C stops programs.
 pub(crate) fn terminal_in_front() -> bool {
     // SAFETY: as in `foreground_pid`.
@@ -525,6 +548,16 @@ pub fn open_url(url: &str) -> Result<(), MacosError> {
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)] // tests are exempt from the workspace error-handling rule, see docs/ENGINEERING.md #2
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_windows_own_places_rule_a_paste_out() {
+        assert_eq!(shell_of("Progman"), Some(Shell::Desktop));
+        assert_eq!(shell_of("Shell_TrayWnd"), Some(Shell::Desktop));
+        assert_eq!(shell_of("CabinetWClass"), Some(Shell::Files));
+        for app in ["Chrome_WidgetWin_1", "Notepad", "XLMAIN", "Qt51518QWindowIcon", "ApplicationFrameWindow"] {
+            assert_eq!(shell_of(app), None, "{app} may have a field");
+        }
+    }
 
     #[test]
     fn the_start_menu_has_apps_without_repeats_or_uninstallers() {

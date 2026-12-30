@@ -233,8 +233,13 @@ impl Desktop for SystemDesktop {
     }
 
     fn has_text_target(&self) -> bool {
-        let pid = eva_macos::frontmost_app().map(|app| app.pid);
-        eva_macos::text_target_focused(pid) != Some(false)
+        let app = eva_macos::frontmost_app();
+        let target = eva_macos::text_target_focused(app.as_ref().map(|app| app.pid));
+        if target == Some(false) {
+            let program = app.and_then(|app| app.bundle_identifier);
+            tracing::info!(?program, "no hay dónde pegar");
+        }
+        target != Some(false)
     }
 
     fn want_media_quiet(&self, quiet: bool) {

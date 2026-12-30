@@ -167,7 +167,18 @@ fn can_take_text(focus: &FocusText) -> bool {
 /// button, the bare desktop, a page with nothing focused), `Some(true)` when
 /// it is one or might be, and `None` when that cannot be told (no permission,
 /// nothing reported) — which callers treat as "try the paste", as before.
+///
+/// Windows only says `Some(false)` for its own desktop, taskbar and file
+/// lists. What other programs report there cannot rule a field out: a browser
+/// goes on describing the page as a whole, with nothing focused, while the
+/// cursor blinks in one of its fields.
 pub fn text_target_focused(frontmost_pid: Option<i32>) -> Option<bool> {
+    #[cfg(windows)]
+    let shell = crate::workspace::shell_in_front();
+    #[cfg(windows)]
+    if shell != Some(crate::workspace::Shell::Files) {
+        return Some(shell.is_none());
+    }
     let focus = focused_text(frontmost_pid)?;
     if focus.role.as_deref().is_some_and(|role| NON_TEXT_ROLES.contains(&role)) {
         return Some(false);
@@ -208,6 +219,9 @@ pub fn watch_paste(frontmost_pid: Option<i32>, before: Option<&FocusText>, wait:
         let now = focused_text(frontmost_pid);
         match landing(before, now.as_ref()) {
             Landing::NotLanded if started.elapsed() < wait => {}
+            // On Windows an unchanged text proves nothing: many editors
+            // report theirs late, or always the same.
+            Landing::NotLanded if cfg!(windows) => return Landing::Unknown,
             verdict => return verdict,
         }
         std::thread::sleep(std::time::Duration::from_millis(50));
