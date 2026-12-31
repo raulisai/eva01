@@ -75,6 +75,30 @@ pub const BUILTINS: &[Builtin] = &[
         kind: "click_ui",
     },
     Builtin {
+        say: "¿qué hay en la pantalla? / mira la pantalla y <pregunta>",
+        does: "lee la ventana que ves y contesta, con un modelo de este equipo (solo Windows)",
+        example: "¿qué hay en la pantalla?",
+        kind: "screen",
+    },
+    Builtin {
+        say: "muéstrame dónde <algo>",
+        does: "marca en la pantalla dónde pulsar, sin tocar nada (solo Windows)",
+        example: "muéstrame dónde cambio el tema",
+        kind: "screen",
+    },
+    Builtin {
+        say: "ensaya <pedido>",
+        does: "dice cuál sería el primer paso, sin hacerlo (solo Windows)",
+        example: "ensaya enviar el correo",
+        kind: "screen",
+    },
+    Builtin {
+        say: "usa la pantalla y <pedido>",
+        does: "lo hace a la vista, paso a paso; Esc, el mouse, el teclado o «para» la detienen, y pregunta antes de lo delicado (solo Windows)",
+        example: "usa la pantalla y pulsa Siguiente",
+        kind: "screen",
+    },
+    Builtin {
         say: "pausa la música / siguiente canción / canción anterior / dale play",
         does: if cfg!(windows) {
             "controla lo que esté sonando: Spotify, el navegador, el reproductor…"

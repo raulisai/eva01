@@ -8,6 +8,7 @@ pub(crate) mod clipboard;
 pub(crate) mod hold_key;
 pub(crate) mod input;
 pub(crate) mod media;
+pub(crate) mod neural;
 pub mod protected;
 pub mod speech;
 pub(crate) mod uia;

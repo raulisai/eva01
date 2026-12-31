@@ -107,6 +107,22 @@ pub enum Intent {
         provider: Option<String>,
     },
 
+    /// Look at the screen, or use it: "¿qué hay en la pantalla?", "muéstrame
+    /// dónde…", "usa la pantalla y…". Done by `eva-pilot` with a model on this
+    /// computer; never handed to an agent.
+    Screen {
+        /// Whether to look, guide, rehearse or act.
+        how: crate::screen::ScreenUse,
+        /// What was asked, as it was said.
+        request: String,
+    },
+
+    /// A single symbol from the quick reactions palette.
+    Reaction {
+        /// Exact Unicode text to insert without punctuation or trailing space.
+        symbol: String,
+    },
+
     /// "Adán, hazlo más formal" — rewrite the text the user has selected,
     /// following the spoken instruction (`docs/PLAN.md` fase 9's edit mode).
     /// Which text that is, and whether the on-device model can do it, is
@@ -258,6 +274,43 @@ pub fn nearest_phrase<'a>(spoken: &str, phrases: &[&'a str]) -> Option<&'a str> 
         .map(|(phrase, _)| phrase)
 }
 
+/// Only a complete request may bypass the wake word. In particular, "pon
+/// música" remains a media request, and a sentence mentioning a heart is prose.
+pub(crate) fn reaction(text: &str) -> Option<Intent> {
+    let phrase = normalize_phrase(without_courtesy(text));
+    let (verb, body) = phrase.split_once(' ')?;
+    if !matches!(verb, "pon" | "ponme" | "inserta" | "agrega" | "escribe" | "coloca") {
+        return None;
+    }
+    let name = body
+        .strip_prefix("un ")
+        .or_else(|| body.strip_prefix("una "))
+        .or_else(|| body.strip_prefix("el "))
+        .or_else(|| body.strip_prefix("la "))
+        .unwrap_or(body);
+    let name = name
+        .strip_prefix("emoji de ")
+        .or_else(|| name.strip_prefix("icono de "))
+        .or_else(|| name.strip_prefix("simbolo de "))
+        .unwrap_or(name);
+    let symbol = match name {
+        "corazon" | "corazoncito" | "amor" => "♥",
+        "corazon rojo" => "❤️",
+        "estrella" | "estrellita" => "★",
+        "palomita" | "check" | "marca de verificacion" => "✓",
+        "brillo" | "destello" | "chispa" => "✦",
+        "rayo" | "relampago" => "⚡",
+        "infinito" => "∞",
+        "flecha diagonal" | "flecha hacia arriba a la derecha" => "↗",
+        "diamante" | "rombo" => "◇",
+        "sol" => "☀",
+        "luna" | "media luna" => "☾",
+        "nota musical" | "notas musicales" => "♫",
+        "cruz" | "equis" => "✕",
+        _ => return None,
+    };
+    Some(Intent::Reaction { symbol: symbol.into() })
+}
 /// Parses `command_text` (text with the wake word already stripped by
 /// [`crate::wake::strip_wake_word`]) into an [`Intent`], using `app_index` to
 /// resolve application names.
@@ -294,6 +347,12 @@ pub fn parse(command_text: &str, app_index: &AppIndex) -> Intent {
     }
 
     let plainly = without_courtesy(trimmed);
+    if let Some(icon) = reaction(plainly) {
+        return icon;
+    }
+    if let Some(screen) = crate::screen::parse(plainly) {
+        return screen;
+    }
     if let Some(step) = media_step(plainly) {
         return Intent::Media { step: step.to_string() };
     }

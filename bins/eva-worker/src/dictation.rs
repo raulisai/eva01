@@ -457,6 +457,33 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn reactions_paste_only_the_symbol() {
+        for (phrase, symbol) in [
+            ("Adán, pon un corazón.", "♥"),
+            ("Pon una estrella", "★"),
+            ("Ada, inserta un rayo", "⚡"),
+            ("pon una palomita", "✓"),
+            ("pon un brillo", "✦"),
+            ("pon un infinito", "∞"),
+            ("pon una flecha diagonal", "↗"),
+            ("pon un diamante", "◇"),
+            ("pon un sol", "☀"),
+            ("pon una luna", "☾"),
+            ("pon una nota musical", "♫"),
+            ("pon una cruz", "✕"),
+            ("Adan pon un corazon rojo por favor", "❤️"),
+        ] {
+            let mut rig = Rig::new();
+            rig.run(typed(&rig, phrase)).await;
+            assert_eq!(rig.desktop.calls(), vec![Call::InsertText(symbol.to_owned())], "{phrase}");
+        }
+        let rig = Rig::new();
+        for phrase in ["pon una estrella en el mapa", "el corazón", "pon música", "no pongas una estrella"] {
+            assert_eq!(interpret_text_for_test(&rig.ctx, phrase)["kind"], "dictation");
+        }
+    }
+
+    #[tokio::test]
     async fn technical_english_the_model_wrote_as_spanish_is_fixed_before_pasting() {
         let mut rig = Rig::new();
         let command = typed(&rig, "arregla ese book en la u i del dash board");

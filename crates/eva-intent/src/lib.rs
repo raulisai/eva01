@@ -13,6 +13,7 @@ pub mod context;
 pub mod intent;
 pub mod project_ref;
 pub mod risk;
+pub mod screen;
 pub mod sites;
 pub mod sound;
 pub mod spoken;
@@ -76,7 +77,12 @@ pub fn interpret_tolerant(
     learned: &[String],
 ) -> Interpreted {
     let dictation = Interpreted { result: InterpretResult::Dictation, wake: None };
-    let Some(found) = wake::find_wake_word(raw_text, wake_word, learned) else { return dictation };
+    let Some(found) = wake::find_wake_word(raw_text, wake_word, learned) else {
+        let reaction = intent::reaction(raw_text).or_else(|| {
+            ["Adán", "Ada"].iter().find_map(|name| wake::strip_wake_word(raw_text, name).and_then(intent::reaction))
+        });
+        return reaction.map_or(dictation, |icon| Interpreted { result: InterpretResult::Command(icon), wake: None });
+    };
     let intent = match custom.iter().find(|phrase| intent::is_phrase(found.rest, phrase)) {
         Some(phrase) => Intent::Custom { phrase: (*phrase).to_string() },
         None => {

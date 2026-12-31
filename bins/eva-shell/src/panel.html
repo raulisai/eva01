@@ -876,7 +876,7 @@ const SECTIONS = [
   ['Agentes', [['agents.priority', 'Prioridad', 'list', 'Separados por comas: codex, claude_code'],
     ['agents.worktree', 'Cada tarea en una rama desechable de git', 'bool', ''], ['agents.default_project', 'Proyecto por defecto', 'text', 'Cuando la pantalla no dice cuál.'],
     ['agents.project_roots', 'Carpetas de proyectos', 'lines', 'Una por línea; sus subcarpetas son proyectos.']]],
-  ['Avisos', [['feedback.voice', 'Voz para anunciar resultados', 'text', SYS.windows ? 'Una voz instalada en Windows: Sabina, Raul… (Configuración → Hora e idioma → Voz).' : 'Una voz de `say`: Mónica, Paulina…'],
+  ['Avisos', [['feedback.voice', 'Voz para anunciar resultados', 'text', SYS.windows ? 'auto elige Ada F1 si está instalada. Prueba Ada F1 a Ada F5 o Microsoft Sabina.' : 'Una voz de `say`: Mónica, Paulina…'],
     ['feedback.speak_task_results', 'Decir en voz alta cuando una tarea termina', 'bool', ''], ['feedback.notify_task_results', 'Notificación cuando una tarea termina', 'bool', ''],
     ['feedback.task_timeout_secs', 'Segundos máximos por tarea', 'int', '0 = sin límite.'],
     ['feedback.send_animation_ms', 'Espera antes de pegar (ms)', 'int', 'La flecha de la isla se ve un instante antes de que aparezca el texto. 0 = pegar al instante, sin esperar nada.']]],

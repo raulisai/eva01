@@ -14,6 +14,16 @@ fn failed(e: windows::core::Error) -> MacosError {
 
 /// The voices installed on this PC.
 pub fn installed() -> Vec<Voice> {
+    let mut voices = system_voices();
+    if super::neural::available() {
+        for id in (1..=5).rev() {
+            voices.push(Voice { name: format!("Ada F{id}"), locale: "es".into() });
+        }
+    }
+    voices
+}
+
+fn system_voices() -> Vec<Voice> {
     super::com();
     let Ok(voices) = SpeechSynthesizer::AllVoices() else { return Vec::new() };
     // Of two equally good voices the last one wins: Eva is she.
@@ -37,6 +47,17 @@ pub fn installed() -> Vec<Voice> {
 /// [`MacosError::MediaFailed`] if there is no voice at all or it refused.
 pub fn synthesize(text: &str, voice: &str) -> Result<Vec<u8>, MacosError> {
     super::com();
+    let fallback;
+    let voice = if let Some(style) = super::neural::style(voice) {
+        match super::neural::synthesize(text, style) {
+            Ok(wav) => return Ok(wav),
+            Err(error) => tracing::warn!(%error,"voz neuronal no disponible, se usará la voz de Windows"),
+        }
+        fallback = crate::voices::best_spanish(&system_voices()).map(|v| v.name.clone()).unwrap_or_default();
+        &fallback
+    } else {
+        voice
+    };
     let synthesizer = SpeechSynthesizer::new().map_err(failed)?;
     let wanted = SpeechSynthesizer::AllVoices()
         .map_err(failed)?

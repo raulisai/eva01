@@ -56,6 +56,8 @@ pub struct Config {
     pub resolver: ResolverConfig,
     /// Talking with EVA: staying in conversation, spoken replies, answers.
     pub conversation: ConversationConfig,
+    /// Seeing and using the screen, with models on this computer only.
+    pub screen: ScreenConfig,
     /// The user's own voice commands (`[[commands]]`).
     pub commands: Vec<CommandConfig>,
 }
@@ -459,6 +461,28 @@ impl Default for ConversationConfig {
     }
 }
 
+/// Seeing and using the screen (`eva-pilot`). The server is the one of
+/// `[resolver]`; what is on the screen never goes to an agent or a remote model.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ScreenConfig {
+    /// Whether EVA may look at the screen and use it when asked to.
+    pub enabled: bool,
+    /// The local model that picks each step.
+    pub model: String,
+    /// A local model that understands images, for questions about what is
+    /// seen. Empty: only what the controls and the text on screen say.
+    pub vision_model: String,
+    /// Listen for "para" while EVA is using the screen.
+    pub voice_stop: bool,
+}
+
+impl Default for ScreenConfig {
+    fn default() -> Self {
+        ScreenConfig { enabled: true, model: "qwen2.5:7b".to_string(), vision_model: String::new(), voice_stop: true }
+    }
+}
+
 /// The result of [`Config::load`].
 #[derive(Debug, Clone, PartialEq)]
 pub struct Loaded {
@@ -818,6 +842,7 @@ mod tests {
             "styles",
             "remote",
             "conversation",
+            "screen",
         ] {
             assert!(
                 template.contains(&format!("[{section}]")) || template.contains(&format!("# [{section}]")),

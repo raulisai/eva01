@@ -25,10 +25,46 @@ Los datos están en `%LOCALAPPDATA%\EVA01` y los registros en su carpeta `logs`.
 ## Diferencias con macOS
 
 - No hay Apple Intelligence: el formato lo hacen las reglas, y reescribir una selección usa el modelo local de Ollama.
-- La voz es una de las instaladas en Windows.
+- La voz automática usa Ada F1 cuando se instala el paquete neuronal. Si falla, se usa una voz de Windows.
 - Se puede pausar y reanudar cualquier reproductor, pero no abrir una lista de Apple Music por su nombre.
 - El modelo Whisper opcional no se incluye; se usa Canary.
 - Windows no permite escribir en ventanas abiertas como administrador: ahí el texto queda en el portapapeles.
+
+## Reacciones con la voz
+
+Mantén el atajo de dictado o inicia una grabación con la píldora. Di «Adán, pon un corazón» o «pon una estrella» y termina el dictado. Se inserta el símbolo sin añadir espacios, abrir el menú ni enviar el mensaje. Una frase más larga como «pon una estrella en el mapa» sigue siendo dictado normal si no se usa la palabra de activación.
+
+| Di «pon…» | Resultado | Di «pon…» | Resultado |
+|---|---|---|---|
+| un corazón | ♥ | una estrella | ★ |
+| una palomita | ✓ | un brillo | ✦ |
+| un rayo | ⚡ | un infinito | ∞ |
+| una flecha diagonal | ↗ | un diamante | ◇ |
+| un sol | ☀ | una luna | ☾ |
+| una nota musical | ♫ | una cruz | ✕ |
+
+También puedes pedir «un corazón rojo» para ❤️. El aspecto del símbolo depende de la aplicación de destino. Estas órdenes están disponibles al dictar con el atajo o la píldora, no durante la escucha automática después de una respuesta.
+
+## Ver y usar la pantalla (Windows)
+
+| Di | Qué hace |
+|---|---|
+| «Adán, ¿qué hay en la pantalla?», «mira la pantalla y dime el total» | Lee la ventana del frente y contesta. No toca nada. |
+| «Adán, muéstrame dónde cambio el tema» | Marca dónde pulsar. No toca nada. |
+| «Adán, ensaya enviar el correo» | Dice cuál sería el primer paso. No toca nada. |
+| «Adán, usa la pantalla y pulsa Siguiente» | Lo hace a la vista, un paso cada vez. |
+
+Mientras usa la pantalla, Esc, mover el mouse, teclear o decir «para» la detienen. Enviar, guardar, borrar, pagar, aceptar o escribir algo que no dijiste se pregunta antes, y solo se contesta con un clic o una tecla. No escribe contraseñas ni controla terminales o gestores de contraseñas.
+
+Funciona con los controles que declara cada programa, el reconocimiento de texto de Windows y un modelo local (`[screen]` en la configuración, `qwen2.5:7b` con Ollama por omisión). Nada de la pantalla sale del equipo: solo acepta un servidor en `127.0.0.1` y rechaza los modelos en la nube de Ollama. Un agente (Claude o Codex) nunca recibe estos pedidos, pero las tareas de agente sí usan la nube, como siempre.
+
+Desde una terminal: `eva-pilot comprobar`, `eva-pilot mirar "¿cuál es el total?"`, `eva-pilot ensayar|guiar|hacer "pedido"`.
+
+## Voz local de Ada
+
+Para incluir el sintetizador ejecuta `./packaging/build-windows.ps1 -InstallVoice -Install`. Se descargan unos 402 MB de [Supertonic 3 de Supertone](https://huggingface.co/Supertone/supertonic-3), fijados por revisión y SHA-256. El modelo y sus voces se rigen por la licencia incluida en `models/supertonic-3/LICENSE`. La síntesis es local y no requiere API ni conexión tras instalarse. El proceso auxiliar mantiene los modelos cargados desde la primera respuesta hasta que se cierra el proceso que lo utiliza.
+
+En Panel → Configuración → Avisos elige `auto`, `Ada F1` a `Ada F5` o una voz del sistema como `Microsoft Sabina`. Las voces Ada usan español general. El asistente no modifica el micrófono ni el volumen del sistema.
 
 ## MCP
 

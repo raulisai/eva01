@@ -68,6 +68,8 @@ pub async fn run_intent(ctx: &Arc<WorkerContext>, request_id: Uuid, intent: Inte
         }
         Intent::ConfirmApp { heard, app, opening } => confirm_app(ctx, request_id, &heard, &app, opening, &voice).await,
         Intent::AppNotFound { name, opening } => app_not_found(ctx, request_id, &name, opening, &voice).await,
+        Intent::Screen { how, request } => crate::screen::run(ctx, request_id, how, &request, intent_json).await,
+        Intent::Reaction { symbol } => crate::dictation::insert_text(ctx, request_id, &symbol, intent_json).await,
         Intent::Custom { phrase } => run_custom(ctx, request_id, &phrase, intent_json).await,
         Intent::ConfirmCustom { heard, phrase } => confirm_custom(ctx, request_id, &heard, &phrase, &voice).await,
         Intent::AgentTask { prompt, provider } => {

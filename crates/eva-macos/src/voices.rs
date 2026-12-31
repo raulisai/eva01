@@ -39,6 +39,10 @@ fn rank(voice: &Voice) -> Option<(u8, u8)> {
         return None;
     }
     let name = voice.name.to_lowercase();
+    #[cfg(windows)]
+    if crate::windows::neural::style(&voice.name).is_some() {
+        return Some((4, u8::from(voice.name == crate::windows::neural::NAME)));
+    }
     let quality = if name.contains("premium") {
         3
     } else if name.contains("enhanced") || name.contains("mejorada") {

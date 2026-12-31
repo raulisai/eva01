@@ -1,4 +1,5 @@
 /target
+/bins/*/target
 **/*.rs.bk
 .DS_Store
 *.sqlite3

@@ -158,3 +158,12 @@
 # muestra y, si dices que sí, los ejecuta (cada paso pasa por el gateway como siempre).
 # planner = true
 # confirm_plans = true   # false: ejecutarlos sin preguntar
+
+[screen]
+# «¿Qué hay en la pantalla?», «muéstrame dónde…», «ensaya…», «usa la pantalla y…».
+# Todo ocurre en este equipo, con el servidor local de [resolver]; por ahora solo en Windows.
+# Esc, mover el mouse, teclear o decir «para» la detienen. Lo delicado siempre se pregunta.
+# enabled = true
+# model = "qwen2.5:7b"   # elige cada paso; con 8 GB de memoria de video va en la tarjeta
+# vision_model = ""      # modelo local que entiende imágenes, para preguntas sobre lo que se ve
+# voice_stop = true      # escuchar «para» mientras usa la pantalla

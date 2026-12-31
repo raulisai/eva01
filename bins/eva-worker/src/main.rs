@@ -22,6 +22,7 @@ mod previous;
 mod reconnect;
 mod recording;
 mod rpc;
+mod screen;
 mod startup;
 mod streaming;
 mod tasks;

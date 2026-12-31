@@ -194,6 +194,18 @@ pub async fn run(ctx: &Arc<WorkerContext>, request_id: Uuid, intent: Intent) {
     let spoken = heard.is_some();
     let hands_free = heard == Some(true);
 
+    // Reactions are part of typing. Do not restart hands-free listening or
+    // let ambient speech in a follow-up write into another app.
+    if matches!(intent, Intent::Reaction { .. }) {
+        ctx.conversation.forget_heard(request_id);
+        if hands_free {
+            ctx.events.state(request_id, WorkerState::Idle);
+        } else {
+            crate::commands::run_intent(ctx, request_id, intent).await;
+        }
+        return;
+    }
+
     if intent == Intent::EndConversation {
         ctx.conversation.leave();
         ctx.events.emit(WorkerToShell::FollowUp { request_id, secs: 0 });
@@ -222,6 +234,15 @@ pub async fn run(ctx: &Arc<WorkerContext>, request_id: Uuid, intent: Intent) {
         }
     }
 
+    // The same before touching anything on the screen.
+    if let (true, Intent::Screen { how: eva_intent::screen::ScreenUse::Act, request }) = (hands_free, &intent) {
+        if !ctx.voice.ask_confirmation("¿Uso la pantalla para esto?", request).await.unwrap_or(false) {
+            ctx.events.state(request_id, WorkerState::Idle);
+            ctx.conversation.forget_heard(request_id);
+            return;
+        }
+    }
+
     // A task runs for minutes: the conversation stays open while it does.
     if is_task {
         keep_open(ctx, request_id, false);
@@ -243,7 +264,7 @@ pub async fn run(ctx: &Arc<WorkerContext>, request_id: Uuid, intent: Intent) {
     let recall = Recall::of(&intent)
         .or_else(|| matches!(intent, Intent::SearchInSite { .. }).then(|| ctx.conversation.current()).flatten());
     let reply = reply_for(&intent, ctx.conversation.next_reply());
-    let answered_itself = matches!(intent, Intent::Ask { .. });
+    let answered_itself = matches!(intent, Intent::Ask { .. } | Intent::Screen { .. });
     let problems = ctx.events.problems();
     crate::commands::run_intent(ctx, request_id, intent).await;
     let ok = ctx.events.problems() == problems;
@@ -332,7 +353,7 @@ fn hands_off(answer: &str) -> bool {
 
 /// Says `text` out loud, waiting until it has been said if `wait` (so that
 /// listening after it does not hear it).
-async fn say(ctx: &WorkerContext, text: &str, wait: bool) {
+pub(crate) async fn say(ctx: &WorkerContext, text: &str, wait: bool) {
     let (desktop, text) = (Arc::clone(&ctx.desktop), text.to_string());
     let spoken =
         tokio::task::spawn_blocking(move || if wait { desktop.speak_and_wait(&text) } else { desktop.speak(&text) })

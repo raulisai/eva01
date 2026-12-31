@@ -58,6 +58,7 @@ serde = { workspace = true }
 tempfile = "3"
 
 [target.'cfg(windows)'.dependencies]
+serde_json = { workspace = true }
 dirs = "5"
 eva-process = { workspace = true }
 eva-text = { workspace = true }
